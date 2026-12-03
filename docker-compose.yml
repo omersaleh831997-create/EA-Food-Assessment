@@ -28,7 +28,7 @@ services:
       DB_PASSWORD: ${MYSQL_PASSWORD:-local-orders-only}
       ALLOWED_HOSTS: localhost,127.0.0.1,orders-api
     # Local single-replica convenience only. ECS uses a separate migration task.
-    command: [sh, -c, 'python manage.py migrate --noinput && python manage.py seed_orders && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile - --error-logfile - --worker-tmp-dir /dev/shm']
+    command: [sh, -c, 'python manage.py migrate_release --seed && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile - --error-logfile - --worker-tmp-dir /dev/shm']
     ports: ["127.0.0.1:${ORDERS_PORT:-8000}:8000"]
     networks: [backend, frontend]
     depends_on:

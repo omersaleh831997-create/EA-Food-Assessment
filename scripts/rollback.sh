@@ -4,8 +4,8 @@ set -Eeuo pipefail
 source "$(dirname -- "$0")/common.sh"
 load_config "${1:?Usage: rollback.sh staging|production release-before.json}"
 manifest="${2:?Release manifest required}"
-jq -e --arg env "$ENVIRONMENT" '.environment == $env and (.previous | length) == 2' "$manifest" >/dev/null ||
-  fail "Manifest must contain both previous revisions for this environment"
+jq -e --arg env "$ENVIRONMENT" '.environment == $env and .baseline_verified == true and (.previous | length) == 2' "$manifest" >/dev/null ||
+  fail "Manifest must contain a verified previous pair for this environment"
 # Validate both before changing either service.
 for service in orders-api notify-svc; do
   revision=$(jq -er --arg name "$service" '.previous[$name]' "$manifest")

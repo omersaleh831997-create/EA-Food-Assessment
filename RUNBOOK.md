@@ -24,7 +24,7 @@ for SERVICE in orders-api notify-svc; do
 done
 ```
 
-2. Find the bad release run in GitHub Actions. Download its artifact; `release-before.json` records the healthy revisions seen before deployment, whereas `release.json` exists only after successful smoke tests. Confirm the previous SHA against a successful prior run and incident evidence. Do not assume task revision number minus one is a known-good release; Terraform templates and migration registrations also create revisions.
+2. Find the bad release run in GitHub Actions. Download its artifact; `release-before.json` records the previous revisions and marks `baseline_verified=true` only after their stability and smoke checks pass, whereas `release.json` exists only after successful smoke tests. Confirm the previous SHA against a successful prior run and incident evidence. Do not assume task revision number minus one is a known-good release; Terraform templates and migration registrations also create revisions.
 
 ```bash
 export REPOSITORY='YOUR_OWNER/YOUR_REPOSITORY'
@@ -36,7 +36,7 @@ jq '{environment,sha,previous,current,images}' rollback-release/release-before.j
 scripts/rollback.sh "$ENVIRONMENT" rollback-release/release-before.json
 ```
 
-For a manifest from a separately verified good release, create a rollback input with its current pair: `jq '.previous = .current' good-release/release.json > rollback-release/known-good.json`, then pass that file to the script. Review the environment and both ARNs first. This is useful if the failing run stopped before capturing a complete baseline. SHA-tagged images and task revisions are retained; GitHub artifacts expire after 90 days unless archived.
+For a manifest from a separately verified good release, create a rollback input with its current pair: `jq -e 'select(.verified == true) | .previous = .current | .baseline_verified = true' good-release/release.json > rollback-release/known-good.json`, then pass that file to the script. Review the environment and both ARNs first. This is useful if the failing run stopped before capturing a complete baseline. SHA-tagged images and task revisions are retained; GitHub artifacts expire after 90 days unless archived.
 
 The manual `Rollback` workflow provides the same operation with artifact-run provenance checks and production approval. Dispatch it on `main` with `environment`, `release_run_id`, and `release_sha`. Never run it concurrently with a local deployment.
 

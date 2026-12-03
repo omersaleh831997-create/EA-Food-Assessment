@@ -10,7 +10,7 @@ Validation performed locally on 3 December 2026. No AWS account was authorized f
 | Ruff 0.17.6 | Passed |
 | Django system checks | Passed, no issues |
 | Migration/model consistency | `makemigrations --check --dry-run` passed, no changes |
-| Django endpoint tests | **6 passed**, including database errors, host validation, ORM reads, and seed idempotency |
+| Django endpoint tests | **10 passed**, including database errors, host validation, ORM reads, seed idempotency, and migration lock behavior |
 | Node dependency installation | Final `npm ci --ignore-scripts` executed from committed lockfile |
 | ESLint 10.16.0 | Passed |
 | Node test runner | **1 suite passed**, exercising both health routes, two notify paths, per-request logs, query strings, malformed paths, 404 and 405 |
@@ -21,6 +21,7 @@ Validation performed locally on 3 December 2026. No AWS account was authorized f
 | Runtime identities | orders-api **UID 10001**; notify-svc **UID 1000** |
 | Read-only application filesystems | Both inspected and verified; Gunicorn uses `/dev/shm` for worker temporary files |
 | Notification logging | Health-request messages verified in container logs |
+| MySQL migration serialization | Real competing invocation rejected while advisory lock held; retry succeeded after lock release |
 | Real MySQL interruption | Stopped local MySQL; orders `/health` and `/orders` returned sanitized **503** JSON |
 | MySQL recovery/persistence | Restarted database; all three records remained and ORM reads recovered |
 | Graceful notification shutdown | SIGTERM generated shutdown log, exited **0**, restarted healthy |
@@ -30,7 +31,7 @@ Validation performed locally on 3 December 2026. No AWS account was authorized f
 | Mocked Terraform tests | **3 passed**: staging plan, production plan, rejection of unsafe production settings |
 | Authenticated AWS plans | **Not executed**: no explicitly authorized account, real domain, ACM ARN, or remote backend supplied |
 | Bash syntax and ShellCheck 0.10.0 | Passed for every script |
-| Deployment/rollback behavior | **7 tests passed** using fake AWS CLI/curl; includes migration failure, waiter timeout cleanup, automatic rollback detection, successful pair rollback, and rollback failure |
+| Deployment/rollback behavior | **21 tests passed** using fake AWS CLI/curl; includes migration failure, waiter timeout cleanup, automatic rollback detection, successful pair rollback, rollback failure, bootstrap, stale manifest rejection, and image promotion/digest/error handling |
 | GitHub Actions syntax | actionlint 1.7.7 passed for all four workflows |
 | Documentation command syntax | Every Bash code block parsed successfully; AWS commands were reviewed against implementation and relevant official documentation |
 | Python vulnerability audit | pip-audit 2.10.1 found **no known vulnerabilities** in the six explicitly pinned runtime requirements (`--no-deps --disable-pip`); this is not a base-OS/container audit |
@@ -54,7 +55,7 @@ Test toolchain: Docker Engine 28.1.1, Compose 2.35.1, Terraform 1.9.3; final con
 
 | Assessment area | Implementation / evidence |
 |---|---|
-| Minimal Django + MySQL | `apps/orders-api`: Order model, migration, idempotent sample command, ORM endpoint, database readiness/error handling, Gunicorn, environment configuration, six tests |
+| Minimal Django + MySQL | `apps/orders-api`: Order model, migration, idempotent sample command, ORM endpoint, database readiness/error handling, Gunicorn, environment configuration, ten tests |
 | Minimal Node service | `apps/notify-svc`: built-in HTTP, health logging, notify route, graceful signals, endpoint tests |
 | Secure containers | Both Dockerfiles: multiple stages, digest-pinned small bases, non-root users, dependency caching, no secrets; `.dockerignore` files |
 | Compose | Three services, database health dependency, isolated database network, persistent volume, localhost ports, migrations and samples; integration passed |
@@ -70,7 +71,7 @@ Test toolchain: Docker Engine 28.1.1, Compose 2.35.1, Terraform 1.9.3; final con
 | PR validation and planning | `ci.yml` and `pull-request.yml`: lint/tests/builds/Compose/Terraform validation, protected read-only real plans for reviewed internal PRs; no identity for forks |
 | Staging release | `release.yml`, `publish.sh`, `deploy.sh`: repeat checks, SHA push, one migration task, both services, stability and HTTPS smoke checks |
 | Production approval/promotion | Protected `production` environment setup documented; same verified staging digests copied without rebuild; controlled migrations and health verification |
-| Operational rollback | `rollback.yml`, `rollback.sh`: artifact provenance, current/previous ARNs, pair restoration, exact-revision verification, nonzero failure; seven behavior tests |
+| Operational rollback | `rollback.yml`, `rollback.sh`: artifact provenance, current/previous ARNs, pair restoration, exact-revision verification, nonzero failure; 21 behavior tests |
 | Infrastructure/release ownership | Terraform template revisions referenced through non-secret SSM; live task definition and desired count owned by deployment scripts |
 | Monitoring | `infra/monitoring.tf`: per-service CPU and unhealthy-target alarms, ALB+target 5xx metric math with zero-traffic guard, configurable notification actions |
 | Recovery procedures | `RUNBOOK.md`: current/known-good releases, logs/stability, failure response, new-instance PITR, restore verification, managed secret cutover, preserve source |

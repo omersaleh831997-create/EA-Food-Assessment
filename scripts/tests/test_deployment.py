@@ -14,7 +14,7 @@ args = sys.argv[1:]
 state_path = Path(os.environ["FAKE_STATE"])
 state = json.loads(state_path.read_text())
 mode = os.environ.get("FAKE_MODE", "success")
-cluster = "ea-food-staging"
+cluster = "ea-food-" + os.environ.get("FAKE_ENVIRONMENT", "staging")
 services = ["orders-api", "notify-svc"]
 def option(name):
     return args[args.index(name) + 1]
@@ -25,7 +25,7 @@ def emit(value):
 state["calls"].append(args)
 command = args[:2]
 if command == ["ssm", "get-parameter"]:
-    emit(json.dumps({"cluster": cluster, "base_url": "https://mock.invalid", "task_count": 1,
+    emit(json.dumps({"cluster": cluster, "base_url": "https://mock.invalid", "task_count": 2 if cluster.endswith("production") else 1,
          "templates": {s: arn(s, 1) for s in services}}))
 elif command == ["sts", "get-caller-identity"]:
     emit("123456789012")
@@ -37,7 +37,7 @@ elif command == ["ecs", "describe-services"]:
     if mode == "circuit_rollback" and revision == 2:
         revision = 1
     emit({"failures": [], "services": [{"taskDefinition": arn(service, revision),
-          "desiredCount": 1, "runningCount": 1, "pendingCount": 0,
+          "desiredCount": state.get("desired", 1), "runningCount": state.get("desired", 1), "pendingCount": 0,
           "networkConfiguration": {"awsvpcConfiguration": {"subnets": ["subnet-mock"], "securityGroups": ["sg-mock"], "assignPublicIp": "DISABLED"}},
           "deployments": [{"taskDefinition": arn(service, revision), "rolloutState": "COMPLETED"}]}]})
 elif command == ["ecs", "describe-task-definition"]:
@@ -50,12 +50,14 @@ elif command == ["ecs", "register-task-definition"]:
     service = definition["containerDefinitions"][0]["name"]
     emit(arn(service, 2))
 elif command == ["ecs", "run-task"]:
-    emit({"failures": [], "tasks": [{"taskArn": "arn:mock:migration"}]})
+    emit({"failures": [{"reason": "CAPACITY"}], "tasks": []} if mode == "run_task_fail" else
+         {"failures": [], "tasks": [{"taskArn": "arn:mock:migration"}]})
 elif command == ["ecs", "describe-tasks"]:
-    emit({"failures": [], "tasks": [{"containers": [{"name": "orders-api", "exitCode": 1 if mode == "migration_fail" else 0}]}]})
+    emit({"failures": [], "tasks": [{"containers": [{"name": "orders-api", "exitCode": None if mode == "missing_exit_code" else (1 if mode == "migration_fail" else 0)}]}]})
 elif command == ["ecs", "update-service"]:
     service = option("--service").replace(cluster + "-", "")
     state[service] = int(option("--task-definition").rsplit(":", 1)[1])
+    state["desired"] = int(option("--desired-count"))
     emit({})
 elif command == ["ecs", "wait"]:
     if mode == "wait_fail":
@@ -89,9 +91,9 @@ class DeploymentTests(unittest.TestCase):
         self.env = {**os.environ, "PATH": str(self.work) + ":" + os.environ["PATH"],
                     "FAKE_STATE": str(self.state), "AWS_REGION": "us-east-1"}
 
-    def run_script(self, name, *args, mode="success"):
-        return subprocess.run([str(SCRIPTS / name), "staging", *args], cwd=self.work,
-                              env={**self.env, "FAKE_MODE": mode}, capture_output=True, text=True)
+    def run_script(self, name, *args, mode="success", environment="staging"):
+        return subprocess.run([str(SCRIPTS / name), environment, *args], cwd=self.work,
+                              env={**self.env, "FAKE_MODE": mode, "FAKE_ENVIRONMENT": environment}, capture_output=True, text=True)
 
     def test_success_and_rollback(self):
         result = self.run_script("deploy.sh", "a" * 40)
@@ -138,3 +140,52 @@ class DeploymentTests(unittest.TestCase):
         (self.work / "bad.json").write_text(json.dumps({"environment": "production", "previous": {}}))
         result = self.run_script("rollback.sh", "bad.json")
         self.assertNotEqual(result.returncode, 0)
+
+    def test_failed_retry_removes_old_success_manifest(self):
+        self.assertEqual(self.run_script("deploy.sh", "a" * 40).returncode, 0)
+        result = self.run_script("deploy.sh", "b" * 40, mode="migration_fail")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.work / "release.json").exists())
+
+    def test_unhealthy_baseline_cannot_be_used_for_rollback(self):
+        result = self.run_script("deploy.sh", "a" * 40, mode="smoke_fail")
+        self.assertNotEqual(result.returncode, 0)
+        manifest = json.loads((self.work / "release-before.json").read_text())
+        self.assertFalse(manifest["baseline_verified"])
+        self.assertNotEqual(self.run_script("rollback.sh", "release-before.json").returncode, 0)
+        calls = json.loads(self.state.read_text())["calls"]
+        self.assertFalse(any(c[:2] == ["ecs", "update-service"] for c in calls))
+
+    def test_bootstrap_has_no_rollback_baseline(self):
+        state = json.loads(self.state.read_text())
+        state["desired"] = 0
+        self.state.write_text(json.dumps(state))
+        result = self.run_script("deploy.sh", "a" * 40)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        manifest = json.loads((self.work / "release.json").read_text())
+        self.assertEqual(manifest["previous"], {})
+        self.assertFalse(manifest["baseline_verified"])
+        self.assertTrue(manifest["verified"])
+        self.assertNotEqual(self.run_script("rollback.sh", "release-before.json").returncode, 0)
+
+    def test_production_uses_locked_migration_without_sample_data(self):
+        result = self.run_script("deploy.sh", "a" * 40, environment="production")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = json.loads(self.state.read_text())["calls"]
+        task = next(c for c in calls if c[:2] == ["ecs", "run-task"])
+        overrides = json.loads(task[task.index("--overrides") + 1])
+        self.assertEqual(overrides["containerOverrides"][0]["command"],
+                         ["python", "manage.py", "migrate_release"])
+        self.assertEqual(json.loads(self.state.read_text())["desired"], 2)
+
+    def test_migration_start_failure_never_updates_services(self):
+        result = self.run_script("deploy.sh", "a" * 40, mode="run_task_fail")
+        self.assertNotEqual(result.returncode, 0)
+        calls = json.loads(self.state.read_text())["calls"]
+        self.assertFalse(any(c[:2] == ["ecs", "update-service"] for c in calls))
+
+    def test_missing_migration_exit_code_is_failure(self):
+        result = self.run_script("deploy.sh", "a" * 40, mode="missing_exit_code")
+        self.assertNotEqual(result.returncode, 0)
+        calls = json.loads(self.state.read_text())["calls"]
+        self.assertFalse(any(c[:2] == ["ecs", "update-service"] for c in calls))

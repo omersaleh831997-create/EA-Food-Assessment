@@ -1,6 +1,6 @@
-from unittest.mock import patch
+from unittest.mock import call, patch
 
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.db import OperationalError
 from django.test import TestCase
 
@@ -43,3 +43,53 @@ class EndpointTests(TestCase):
         call_command("seed_orders")
         call_command("seed_orders")
         self.assertEqual(Order.objects.count(), 3)
+
+
+class MigrationCommandTests(TestCase):
+    def test_release_migration_rejects_non_mysql(self):
+        with self.assertRaisesMessage(CommandError, "require MySQL"):
+            call_command("migrate_release")
+
+    def test_busy_lock_does_not_migrate(self):
+        with patch("orders.management.commands.migrate_release.connection") as db, patch(
+            "orders.management.commands.migrate_release.call_command"
+        ) as command:
+            db.vendor = "mysql"
+            cursor = db.cursor.return_value.__enter__.return_value
+            cursor.fetchone.return_value = (0,)
+            with self.assertRaisesMessage(CommandError, "Another database migration"):
+                call_command("migrate_release")
+            command.assert_not_called()
+            cursor.execute.assert_called_once_with(
+                "SELECT GET_LOCK(%s, 0)", ["ea-food-schema-migration"]
+            )
+
+    def test_migration_and_seed_share_one_lock(self):
+        with patch("orders.management.commands.migrate_release.connection") as db, patch(
+            "orders.management.commands.migrate_release.call_command"
+        ) as command:
+            db.vendor = "mysql"
+            cursor = db.cursor.return_value.__enter__.return_value
+            cursor.fetchone.return_value = (1,)
+            call_command("migrate_release", seed=True)
+            self.assertEqual(command.call_args_list, [
+                call("migrate", interactive=False), call("seed_orders")
+            ])
+            cursor.execute.assert_called_with(
+                "SELECT RELEASE_LOCK(%s)", ["ea-food-schema-migration"]
+            )
+
+    def test_failed_migration_releases_lock_and_does_not_seed(self):
+        with patch("orders.management.commands.migrate_release.connection") as db, patch(
+            "orders.management.commands.migrate_release.call_command",
+            side_effect=CommandError("migration failed"),
+        ) as command:
+            db.vendor = "mysql"
+            cursor = db.cursor.return_value.__enter__.return_value
+            cursor.fetchone.return_value = (1,)
+            with self.assertRaisesMessage(CommandError, "migration failed"):
+                call_command("migrate_release", seed=True)
+            command.assert_called_once_with("migrate", interactive=False)
+            cursor.execute.assert_called_with(
+                "SELECT RELEASE_LOCK(%s)", ["ea-food-schema-migration"]
+            )
