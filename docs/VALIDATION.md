@@ -15,7 +15,7 @@ Validation performed locally on 3 December 2026. No AWS account was authorized f
 | ESLint 10.16.0 | Passed |
 | Node test runner | **1 suite passed**, exercising both health routes, two notify paths, per-request logs, query strings, malformed paths, 404 and 405 |
 | Docker builds | Both final digest-pinned multi-stage images built successfully |
-| Compose configuration/startup | Passed; MySQL and both services reached healthy state |
+| Compose configuration/startup | Passed with default ports and custom `.env` ports; temporary file removed and defaults restored |
 | MySQL data and ORM integration | SQL and GET `/orders` returned DEMO-001, DEMO-002, DEMO-003 |
 | Local endpoints | Orders `/health`, `/orders`; notification `/health`, `/notify`: HTTP 200 with expected JSON |
 | Runtime identities | orders-api **UID 10001**; notify-svc **UID 1000** |
@@ -28,7 +28,7 @@ Validation performed locally on 3 December 2026. No AWS account was authorized f
 | Terraform formatting | `terraform fmt -check -recursive` passed |
 | Terraform initialization | `terraform init -backend=false` passed with signed AWS provider 5.100.0 and committed lockfile |
 | Terraform validation | `terraform validate` passed |
-| Mocked Terraform tests | **3 passed**: staging plan, production plan, rejection of unsafe production settings |
+| Mocked Terraform tests | **12 passed**: staging/production plans, security controls, and rejection of unsafe production/input/recovery settings |
 | Authenticated AWS plans | **Not executed**: no explicitly authorized account, real domain, ACM ARN, or remote backend supplied |
 | Bash syntax and ShellCheck 0.10.0 | Passed for every script |
 | Deployment/rollback behavior | **21 tests passed** using fake AWS CLI/curl; includes migration failure, waiter timeout cleanup, automatic rollback detection, successful pair rollback, rollback failure, bootstrap, stale manifest rejection, and image promotion/digest/error handling |

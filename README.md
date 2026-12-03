@@ -154,9 +154,11 @@ terraform -chdir=infra validate
 terraform -chdir=infra test
 ```
 
-The three Terraform test runs use a mocked provider and synthetic identifiers. They do **not** constitute authenticated AWS plans. The ignored `.terraform/` directory can be deleted and recreated by `init`.
+The twelve Terraform test runs use a mocked provider and synthetic identifiers. They do **not** constitute authenticated AWS plans. The ignored `.terraform/` directory can be deleted and recreated by `init`.
 
 ## AWS prerequisites and state
+
+Terraform rejects invalid hostnames, cross-region certificate ARNs, non-positive/fractional task counts, and VPC CIDRs that would produce invalid subnet sizes. The VPC CIDR supports IPv4 prefixes /16 through /20; each subnet adds eight prefix bits.
 
 A future deployment needs an explicitly authorized AWS account, Terraform operator identity, AWS CLI v2, an issued ACM certificate in the selected region, and a DNS name covered by that certificate. Supply actual values; this repository contains no deployable certificate ARN or domain. Request and validate the ACM certificate through DNS before provisioning the listener. After provisioning, create a Route 53 alias using `alb_dns_name` / `alb_zone_id`, or a DNS CNAME for a non-apex hostname. DNS creation and certificate issuance remain operator prerequisites.
 

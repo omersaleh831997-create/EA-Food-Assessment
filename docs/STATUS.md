@@ -19,7 +19,7 @@ publish/push this repository without explicit authorization.
 - Real MySQL integration passed, including rejection of a competing migration and
   success after releasing the advisory lock.
 - ShellCheck and Bash syntax passed; four GitHub workflows passed actionlint.
-- Earlier Terraform fmt/init/validate and three mocked-provider plans passed.
+- Terraform fmt/init/validate and 12 mocked-provider test runs passed.
 - Both applications are running locally as non-root with read-only filesystems.
 - No live AWS plans or deployments were executed; external prerequisites remain
   documented in README and RUNBOOK.
@@ -28,9 +28,9 @@ publish/push this repository without explicit authorization.
 
 Continue from these files and Git history, not a new implementation. Next checks:
 
-1. Third-party GitHub Actions now use commit SHAs resolved from official tags; rerun workflow validation before committing.
-2. Strengthen Terraform input and security-boundary tests without using AWS.
-3. Reconcile documentation/test counts, remove generated artifacts, and commit.
+1. Third-party GitHub Actions are pinned to verified official commits (`da771da`); actionlint passed.
+2. Terraform input/security checks now pass, including explicit private-subnet IP settings.
+3. Finish the additional rollback failure test run, reconcile documentation/test counts, remove generated artifacts, and commit.
 
 See VALIDATION.md for the detailed requirement matrix and evidence. Before a
 checkpoint, run `git diff --check`, commit completed changes, and update this file.

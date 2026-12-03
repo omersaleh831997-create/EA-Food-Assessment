@@ -6,25 +6,28 @@ resource "aws_vpc" "main" {
 }
 resource "aws_internet_gateway" "main" { vpc_id = aws_vpc.main.id }
 resource "aws_subnet" "public" {
-  count             = 2
-  vpc_id            = aws_vpc.main.id
-  availability_zone = local.azs[count.index]
-  cidr_block        = cidrsubnet(var.vpc_cidr, 8, count.index)
-  tags              = { Name = "${local.name}-public-${count.index + 1}" }
+  map_public_ip_on_launch = false
+  count                   = 2
+  vpc_id                  = aws_vpc.main.id
+  availability_zone       = local.azs[count.index]
+  cidr_block              = cidrsubnet(var.vpc_cidr, 8, count.index)
+  tags                    = { Name = "${local.name}-public-${count.index + 1}" }
 }
 resource "aws_subnet" "app" {
-  count             = 2
-  vpc_id            = aws_vpc.main.id
-  availability_zone = local.azs[count.index]
-  cidr_block        = cidrsubnet(var.vpc_cidr, 8, count.index + 10)
-  tags              = { Name = "${local.name}-app-${count.index + 1}" }
+  map_public_ip_on_launch = false
+  count                   = 2
+  vpc_id                  = aws_vpc.main.id
+  availability_zone       = local.azs[count.index]
+  cidr_block              = cidrsubnet(var.vpc_cidr, 8, count.index + 10)
+  tags                    = { Name = "${local.name}-app-${count.index + 1}" }
 }
 resource "aws_subnet" "db" {
-  count             = 2
-  vpc_id            = aws_vpc.main.id
-  availability_zone = local.azs[count.index]
-  cidr_block        = cidrsubnet(var.vpc_cidr, 8, count.index + 20)
-  tags              = { Name = "${local.name}-db-${count.index + 1}" }
+  map_public_ip_on_launch = false
+  count                   = 2
+  vpc_id                  = aws_vpc.main.id
+  availability_zone       = local.azs[count.index]
+  cidr_block              = cidrsubnet(var.vpc_cidr, 8, count.index + 20)
+  tags                    = { Name = "${local.name}-db-${count.index + 1}" }
 }
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id

@@ -6,15 +6,30 @@ variable "environment" {
     error_message = "Choose staging or production."
   }
 }
-variable "vpc_cidr" { type = string }
+variable "vpc_cidr" {
+  type = string
+  validation {
+    condition = can(cidrnetmask(var.vpc_cidr)) && try(
+      tonumber(split("/", var.vpc_cidr)[1]) >= 16 && tonumber(split("/", var.vpc_cidr)[1]) <= 20,
+      false
+    )
+    error_message = "Use an IPv4 VPC CIDR with prefix /16 through /20; derived subnets add eight prefix bits."
+  }
+}
 variable "nat_per_az" { type = bool }
-variable "task_count" { type = number }
+variable "task_count" {
+  type = number
+  validation {
+    condition     = var.task_count >= 1 && floor(var.task_count) == var.task_count
+    error_message = "Task count must be a positive integer; use enable_services=false for bootstrap."
+  }
+}
 variable "db_multi_az" { type = bool }
 variable "db_instance_class" { type = string }
 variable "backup_retention_days" {
   type = number
   validation {
-    condition     = var.backup_retention_days >= 7 && var.backup_retention_days <= 35
+    condition     = var.backup_retention_days >= 7 && var.backup_retention_days <= 35 && floor(var.backup_retention_days) == var.backup_retention_days
     error_message = "Retention must be 7–35 days."
   }
 }
@@ -24,16 +39,18 @@ variable "domain_name" {
   type        = string
   description = "Existing DNS name for this environment; point it at the ALB."
   validation {
-    condition     = length(var.domain_name) > 3 && !strcontains(var.domain_name, "/")
-    error_message = "Supply a DNS hostname without a URL scheme."
+    condition = length(var.domain_name) <= 253 && length(split(".", var.domain_name)) >= 2 && alltrue([
+      for label in split(".", var.domain_name) : can(regex("^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$", label))
+    ])
+    error_message = "Supply one DNS hostname without a URL scheme, port, wildcard, or comma-separated hosts."
   }
 }
 variable "certificate_arn" {
   type        = string
   description = "Issued ACM certificate in the deployment region covering domain_name."
   validation {
-    condition     = can(regex("^arn:aws:acm:[a-z0-9-]+:[0-9]{12}:certificate/", var.certificate_arn))
-    error_message = "Supply a real ACM certificate ARN before a live plan."
+    condition     = can(regex("^arn:aws:acm:${var.aws_region}:[0-9]{12}:certificate/", var.certificate_arn))
+    error_message = "Supply an ACM certificate ARN in the configured AWS region before a live plan."
   }
 }
 variable "github_repository" {

@@ -81,3 +81,90 @@ run "reject_unsafe_production" {
   variables { environment = "production" }
   expect_failures = [aws_db_instance.orders]
 }
+
+run "security_controls" {
+  command = plan
+  assert {
+    condition = alltrue([
+      for rule in aws_vpc_security_group_ingress_rule.app :
+      rule.cidr_ipv4 == null && rule.cidr_ipv6 == null && rule.ip_protocol == "tcp" &&
+      contains([8000, 3000], rule.from_port) && rule.to_port == rule.from_port
+    ])
+    error_message = "Applications must use SG-based ingress on their own TCP ports."
+  }
+  assert {
+    condition = (aws_vpc_security_group_ingress_rule.mysql.cidr_ipv4 == null &&
+      aws_vpc_security_group_ingress_rule.mysql.from_port == 3306 &&
+    aws_vpc_security_group_ingress_rule.mysql.to_port == 3306)
+    error_message = "Database ingress must remain SG-based and MySQL-only."
+  }
+  assert {
+    condition = alltrue([
+      for rule in aws_vpc_security_group_egress_rule.https :
+      rule.ip_protocol == "tcp" && rule.from_port == 443 && rule.to_port == 443
+    ])
+    error_message = "Task internet egress must remain HTTPS-only."
+  }
+  assert {
+    condition = (aws_lb_listener.http.default_action[0].redirect[0].protocol == "HTTPS" &&
+      aws_lb_listener.https.protocol == "HTTPS" &&
+    aws_lb_listener.https.default_action[0].fixed_response[0].status_code == "404")
+    error_message = "The ALB must redirect HTTP, terminate HTTPS, and default to 404."
+  }
+  assert {
+    condition = aws_db_instance.orders.password == null && alltrue([
+      for repository in aws_ecr_repository.app :
+      one(repository.encryption_configuration).encryption_type == "AES256"
+    ])
+    error_message = "No database password belongs in Terraform; registry encryption is required."
+  }
+  assert {
+    condition = alltrue([
+      for subnet in aws_subnet.app : !subnet.map_public_ip_on_launch
+      ]) && alltrue([
+      for subnet in aws_subnet.db : !subnet.map_public_ip_on_launch
+    ])
+    error_message = "Application and database subnets must not auto-assign public addresses."
+  }
+}
+
+run "reject_zero_tasks" {
+  command = plan
+  variables { task_count = 0 }
+  expect_failures = [var.task_count]
+}
+run "reject_fractional_tasks" {
+  command = plan
+  variables { task_count = 1.5 }
+  expect_failures = [var.task_count]
+}
+run "reject_short_backups" {
+  command = plan
+  variables { backup_retention_days = 6 }
+  expect_failures = [var.backup_retention_days]
+}
+run "reject_wildcard_host" {
+  command = plan
+  variables { domain_name = "example.invalid,*" }
+  expect_failures = [var.domain_name]
+}
+run "reject_undersized_subnets" {
+  command = plan
+  variables { vpc_cidr = "10.20.0.0/24" }
+  expect_failures = [var.vpc_cidr]
+}
+run "reject_mutable_image_tag" {
+  command = plan
+  variables { image_tag = "latest" }
+  expect_failures = [var.image_tag]
+}
+run "reject_cross_region_certificate" {
+  command = plan
+  variables { certificate_arn = "arn:aws:acm:us-west-2:123456789012:certificate/00000000-0000-0000-0000-000000000000" }
+  expect_failures = [var.certificate_arn]
+}
+run "reject_incomplete_recovery" {
+  command = plan
+  variables { recovery_db_host = "restored.example.invalid" }
+  expect_failures = [aws_db_instance.orders]
+}
