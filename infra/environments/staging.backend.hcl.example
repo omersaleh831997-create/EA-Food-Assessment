@@ -1,0 +1,6 @@
+bucket = "REPLACE_WITH_STATE_BUCKET"
+key = "ea-food/staging/terraform.tfstate"
+region = "us-east-1"
+encrypt = true
+dynamodb_table = "REPLACE_WITH_LOCK_TABLE"
+workspace_key_prefix = "ea-food/staging/workspaces"

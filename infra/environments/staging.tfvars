@@ -1,0 +1,9 @@
+environment           = "staging"
+vpc_cidr              = "10.20.0.0/16"
+nat_per_az            = false
+task_count            = 1
+db_multi_az           = false
+db_instance_class     = "db.t4g.micro"
+backup_retention_days = 7
+deletion_protection   = false
+log_retention_days    = 14

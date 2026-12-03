@@ -1,0 +1,83 @@
+name: Release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+# One release at a time, including the production approval window. Rollback uses
+# this same group, so migrations never overlap across deployment workflows.
+concurrency:
+  group: ea-food-release
+  cancel-in-progress: false
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  staging:
+    needs: checks
+    if: vars.AWS_CONFIGURED == 'true'
+    environment: staging
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build immutable release images
+        run: |
+          docker build -t "ea-food-orders-api:$GITHUB_SHA" apps/orders-api
+          docker build -t "ea-food-notify-svc:$GITHUB_SHA" apps/notify-svc
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Publish and deploy staging
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+        run: |
+          scripts/publish.sh staging "$GITHUB_SHA"
+          scripts/deploy.sh staging "$GITHUB_SHA"
+      - name: Preserve deployment revisions even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-release-${{ github.sha }}
+          path: release*.json
+          if-no-files-found: warn
+          retention-days: 90
+  production:
+    needs: staging
+    # The production environment MUST require a reviewer and prohibit self-review.
+    # No AWS call happens before that approval.
+    environment: production
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-release-${{ github.sha }}
+          path: staging-release
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Promote tested digests and deploy production
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+        run: |
+          scripts/publish.sh production "$GITHUB_SHA" staging-release/release.json
+          scripts/deploy.sh production "$GITHUB_SHA"
+      - name: Preserve deployment revisions even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-release-${{ github.sha }}
+          path: release*.json
+          if-no-files-found: warn
+          retention-days: 90

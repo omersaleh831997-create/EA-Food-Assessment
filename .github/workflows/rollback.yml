@@ -1,0 +1,58 @@
+name: Rollback
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [staging, production]
+        required: true
+      release_run_id:
+        description: Release workflow run whose previous revision should be restored
+        type: string
+        required: true
+      release_sha:
+        description: Full SHA deployed by that run
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ea-food-release
+  cancel-in-progress: false
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate release workflow provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.release_run_id }}
+          SHA: ${{ inputs.release_sha }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e --arg sha "$SHA" '.head_sha == $sha and .head_branch == "main" and .path == ".github/workflows/release.yml"'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.environment }}-release-${{ inputs.release_sha }}
+          run-id: ${{ inputs.release_run_id }}
+          github-token: ${{ github.token }}
+          path: rollback-release
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Restore previous revisions and verify
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: scripts/rollback.sh "$ENVIRONMENT" rollback-release/release-before.json

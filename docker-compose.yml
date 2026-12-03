@@ -1,0 +1,60 @@
+name: ea-food
+services:
+  mysql:
+    image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-orders}
+      MYSQL_USER: ${MYSQL_USER:-orders}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-local-orders-only}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-local-root-only}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks: [backend]
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+  orders-api:
+    read_only: true
+    init: true
+    build: ./apps/orders-api
+    image: ea-food-orders:local
+    environment:
+      DB_HOST: mysql
+      DB_NAME: ${MYSQL_DATABASE:-orders}
+      DB_USER: ${MYSQL_USER:-orders}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-local-orders-only}
+      ALLOWED_HOSTS: localhost,127.0.0.1,orders-api
+    # Local single-replica convenience only. ECS uses a separate migration task.
+    command: [sh, -c, 'python manage.py migrate --noinput && python manage.py seed_orders && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile - --error-logfile - --worker-tmp-dir /dev/shm']
+    ports: ["127.0.0.1:${ORDERS_PORT:-8000}:8000"]
+    networks: [backend, frontend]
+    depends_on:
+      mysql: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    stop_grace_period: 30s
+  notify-svc:
+    read_only: true
+    init: true
+    build: ./apps/notify-svc
+    image: ea-food-notify:local
+    ports: ["127.0.0.1:${NOTIFY_PORT:-3000}:3000"]
+    networks: [frontend]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    stop_grace_period: 30s
+networks:
+  frontend: {}
+  backend:
+    internal: true
+volumes:
+  mysql-data:

@@ -1,0 +1,9 @@
+environment           = "production"
+vpc_cidr              = "10.30.0.0/16"
+nat_per_az            = true
+task_count            = 2
+db_multi_az           = true
+db_instance_class     = "db.t4g.small"
+backup_retention_days = 14
+deletion_protection   = true
+log_retention_days    = 30
