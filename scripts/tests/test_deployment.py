@@ -25,7 +25,7 @@ def emit(value):
 state["calls"].append(args)
 command = args[:2]
 if command == ["ssm", "get-parameter"]:
-    emit(json.dumps({"cluster": cluster, "base_url": "https://mock.invalid", "task_count": 2 if cluster.endswith("production") else 1,
+    emit(json.dumps({"cluster": cluster, "base_url": "https://mock.invalid", "task_count": 0 if mode == "invalid_count" else (2 if cluster.endswith("production") else 1),
          "templates": {s: arn(s, 1) for s in services}}))
 elif command == ["sts", "get-caller-identity"]:
     emit("123456789012")
@@ -36,7 +36,7 @@ elif command == ["ecs", "describe-services"]:
     revision = state[service]
     if mode == "circuit_rollback" and revision == 2:
         revision = 1
-    emit({"failures": [], "services": [{"taskDefinition": arn(service, revision),
+    emit({"failures": [{"reason": "MISSING"}] if mode == "describe_service_fail" else [], "services": [{"taskDefinition": arn(service, revision),
           "desiredCount": state.get("desired", 1), "runningCount": state.get("desired", 1), "pendingCount": 0,
           "networkConfiguration": {"awsvpcConfiguration": {"subnets": ["subnet-mock"], "securityGroups": ["sg-mock"], "assignPublicIp": "DISABLED"}},
           "deployments": [{"taskDefinition": arn(service, revision), "rolloutState": "COMPLETED"}]}]})
@@ -189,3 +189,19 @@ class DeploymentTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         calls = json.loads(self.state.read_text())["calls"]
         self.assertFalse(any(c[:2] == ["ecs", "update-service"] for c in calls))
+
+    def test_rollback_description_failure_prevents_all_updates(self):
+        self.assertEqual(self.run_script("deploy.sh", "a" * 40).returncode, 0)
+        state = json.loads(self.state.read_text())
+        state["calls"] = []
+        self.state.write_text(json.dumps(state))
+        result = self.run_script("rollback.sh", "release-before.json", mode="describe_service_fail")
+        self.assertNotEqual(result.returncode, 0)
+        calls = json.loads(self.state.read_text())["calls"]
+        self.assertFalse(any(c[:2] == ["ecs", "update-service"] for c in calls))
+
+    def test_invalid_configured_count_cannot_scale_down_service(self):
+        result = self.run_script("deploy.sh", "a" * 40, mode="invalid_count")
+        self.assertNotEqual(result.returncode, 0)
+        calls = json.loads(self.state.read_text())["calls"]
+        self.assertFalse(any(c[:2] == ["ecs", "register-task-definition"] for c in calls))

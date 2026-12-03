@@ -15,7 +15,7 @@ publish/push this repository without explicit authorization.
 ## Most recent evidence
 
 - 10 Django tests and Ruff passed.
-- 21 deployment/rollback/promotion tests passed using fake AWS/Docker commands.
+- 23 deployment/rollback/promotion tests passed using fake AWS/Docker commands.
 - Real MySQL integration passed, including rejection of a competing migration and
   success after releasing the advisory lock.
 - ShellCheck and Bash syntax passed; four GitHub workflows passed actionlint.
@@ -30,7 +30,7 @@ Continue from these files and Git history, not a new implementation. Next checks
 
 1. Third-party GitHub Actions are pinned to verified official commits (`da771da`); actionlint passed.
 2. Terraform input/security checks now pass, including explicit private-subnet IP settings.
-3. Finish the additional rollback failure test run, reconcile documentation/test counts, remove generated artifacts, and commit.
+3. The rollback failure tests passed. Final monitoring formula validation, documentation review, artifact cleanup, and checkpoint commit remain.
 
 See VALIDATION.md for the detailed requirement matrix and evidence. Before a
 checkpoint, run `git diff --check`, commit completed changes, and update this file.

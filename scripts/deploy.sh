@@ -8,7 +8,7 @@ SHA="${2:?Full Git SHA required}"
 [[ "$ENVIRONMENT" == staging || "$ENVIRONMENT" == production ]] || fail "Invalid environment"
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid Git SHA"
 # A failed retry must never leave a previous invocation's success artifact.
-rm -f -- release.json
+rm -f -- release.json release-before.json
 load_config "$ENVIRONMENT"
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 REGISTRY="${ACCOUNT}.dkr.ecr.${AWS_REGION}.amazonaws.com"
@@ -53,7 +53,7 @@ for service in orders-api notify-svc; do
   template=$(jq -er --arg name "$service" '.templates[$name]' <<<"$CONFIG")
   image="${REGISTRY}/${CLUSTER}/${service}:${SHA}"
   digest=$(aws ecr describe-images --repository-name "${CLUSTER}/${service}" --image-ids "imageTag=$SHA" --query 'imageDetails[0].imageDigest' --output text)
-  [[ "$digest" == sha256:* ]] || fail "Missing image for $service"
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "Missing image for $service"
   jq --arg name "$service" --arg digest "$digest" '.images[$name]=$digest' release-before.json > "$WORK/manifest"
   mv "$WORK/manifest" release-before.json
   aws ecs describe-task-definition --task-definition "$template" --query taskDefinition --output json |

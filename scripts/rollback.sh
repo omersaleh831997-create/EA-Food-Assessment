@@ -10,7 +10,8 @@ jq -e --arg env "$ENVIRONMENT" '.environment == $env and .baseline_verified == t
 for service in orders-api notify-svc; do
   revision=$(jq -er --arg name "$service" '.previous[$name]' "$manifest")
   validate_revision "$service" "$revision"
-  echo "Current $service: $(service_json "$service" | jq -r '.taskDefinition')"
+  current=$(service_json "$service" | jq -er '.taskDefinition')
+  echo "Current $service: $current"
   echo "Restoring $service: $revision"
 done
 for service in orders-api notify-svc; do

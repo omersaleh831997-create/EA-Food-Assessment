@@ -16,6 +16,7 @@ load_config() {
   TASK_COUNT=$(jq -er '.task_count' <<<"$CONFIG")
   [[ "$CLUSTER" == "ea-food-${ENVIRONMENT}" ]] || fail "Unexpected cluster"
   [[ "$BASE_URL" == https://* ]] || fail "HTTPS URL required"
+  [[ "$TASK_COUNT" =~ ^[1-9][0-9]*$ ]] || fail "Configured task count must be a positive integer"
 }
 service_json() {
   aws ecs describe-services --cluster "$CLUSTER" --services "${CLUSTER}-$1" --output json |
