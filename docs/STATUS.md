@@ -28,7 +28,7 @@ publish/push this repository without explicit authorization.
 
 Continue from these files and Git history, not a new implementation. Next checks:
 
-1. Pin third-party GitHub Actions to verified commit SHAs.
+1. Third-party GitHub Actions now use commit SHAs resolved from official tags; rerun workflow validation before committing.
 2. Strengthen Terraform input and security-boundary tests without using AWS.
 3. Reconcile documentation/test counts, remove generated artifacts, and commit.
 
