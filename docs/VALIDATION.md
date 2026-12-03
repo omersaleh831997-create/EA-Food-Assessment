@@ -31,7 +31,7 @@ Validation performed locally on 3 December 2026. No AWS account was authorized f
 | Authenticated AWS plans | **Not executed**: no explicitly authorized account, real domain, ACM ARN, or remote backend supplied |
 | Bash syntax and ShellCheck 0.10.0 | Passed for every script |
 | Deployment/rollback behavior | **7 tests passed** using fake AWS CLI/curl; includes migration failure, waiter timeout cleanup, automatic rollback detection, successful pair rollback, and rollback failure |
-| GitHub Actions syntax | actionlint 1.7.7 passed for all three workflows |
+| GitHub Actions syntax | actionlint 1.7.7 passed for all four workflows |
 | Documentation command syntax | Every Bash code block parsed successfully; AWS commands were reviewed against implementation and relevant official documentation |
 | Python vulnerability audit | pip-audit 2.10.1 found **no known vulnerabilities** in the six explicitly pinned runtime requirements (`--no-deps --disable-pip`); this is not a base-OS/container audit |
 | Node vulnerability audit | npm reported **0 vulnerabilities** after the dependency refresh; final clean-install audit repeated |
@@ -67,7 +67,7 @@ Test toolchain: Docker Engine 28.1.1, Compose 2.35.1, Terraform 1.9.3; final con
 | IAM and OIDC | `infra/iam.tf`: separate execution roles, scoped deployment/plan roles, exact repo/environment + audience trust; no static access keys; no unused app task roles |
 | Security groups | `infra/security.tf`: ALB to app ports only, orders to MySQL only, no public task/DB ingress, HTTPS-only task internet egress |
 | Environment separation | Shared Terraform root, two tfvars, distinct backend keys/workspace prefixes, names/tags, separate VPCs and resources |
-| PR validation and planning | `ci.yml`: lint/tests/builds/Compose/Terraform validation, protected read-only real plans for reviewed internal PRs; no identity for forks |
+| PR validation and planning | `ci.yml` and `pull-request.yml`: lint/tests/builds/Compose/Terraform validation, protected read-only real plans for reviewed internal PRs; no identity for forks |
 | Staging release | `release.yml`, `publish.sh`, `deploy.sh`: repeat checks, SHA push, one migration task, both services, stability and HTTPS smoke checks |
 | Production approval/promotion | Protected `production` environment setup documented; same verified staging digests copied without rebuild; controlled migrations and health verification |
 | Operational rollback | `rollback.yml`, `rollback.sh`: artifact provenance, current/previous ARNs, pair restoration, exact-revision verification, nonzero failure; seven behavior tests |
@@ -83,4 +83,4 @@ A valid AWS environment is required to validate actual IAM authorization, region
 
 Before any live deployment: bootstrap the secured backend, provide actual DNS/certificate inputs, install/reuse the account OIDC provider, configure GitHub environment reviewers/branch restrictions and variables, and review fresh authenticated plans for both environments using README commands. SNS actions default to empty until an existing topic is supplied. Production database-user privilege and rotation handling are documented trade-offs. Cost totals are approximate workload estimates, with RDS rates explicitly unverified.
 
-The local Compose environment was left healthy with disposable sample data. Downloaded tooling/dependency caches inside the project were removed after verification; lockfiles and source remain. Git was initialized locally on `main`; no commit, remote, or push was made.
+The local Compose environment was left healthy with disposable sample data. Downloaded tooling/dependency caches inside the project were removed after verification; lockfiles and source remain. Git is maintained locally on `main` with checkpoint commits. No remote or push has been configured.
