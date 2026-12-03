@@ -154,7 +154,7 @@ terraform -chdir=infra validate
 terraform -chdir=infra test
 ```
 
-The twelve Terraform test runs use a mocked provider and synthetic identifiers. They do **not** constitute authenticated AWS plans. The ignored `.terraform/` directory can be deleted and recreated by `init`.
+The thirteen Terraform test runs use a mocked provider and synthetic identifiers. They do **not** constitute authenticated AWS plans. The ignored `.terraform/` directory can be deleted and recreated by `init`.
 
 ## AWS prerequisites and state
 
@@ -256,7 +256,7 @@ Alternatively dispatch the `Rollback` workflow on `main` with the environment, o
 
 ## Monitoring and backups
 
-CloudWatch receives stdout/stderr from both services. CPU alarms fire above 80% for five consecutive one-minute samples, allowing short bursts. Each target group's maximum unhealthy count must exceed zero in two of three minutes. A metric-math alarm combines target and ALB 5xx errors, divides by requests plus ALB-generated errors, and fires above 5% in two of three minutes. `FILL` and a zero-denominator guard handle idle periods. Missing data is non-breaching; this is not a separate no-traffic/zero-task alert.
+CloudWatch receives stdout/stderr from both services. CPU alarms fire above 80% for five consecutive one-minute samples, allowing short bursts. Each target group's maximum unhealthy count must exceed zero in two of three minutes. A metric-math alarm divides target and ALB 5xx errors by all completed target responses (2xx–5xx) plus ALB 5xx responses, and fires above 5% in two of three minutes. This avoids double-counting ALB failures already included in `RequestCount`. ALB-only redirects and rejected/default requests do not dilute this application error signal. The metric definitions are documented by [AWS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html). `FILL` and a zero-denominator guard handle idle periods. Missing data is non-breaching; this is not a separate no-traffic/zero-task alert.
 
 Supply existing SNS topic ARNs through `alarm_actions` to route notifications; the default empty list creates visible CloudWatch alarms without paging anyone. Topics and subscriptions are external prerequisites if notifications are required. Seven days of staging backups cover a weekly testing cycle at low cost. Fourteen production days provide a longer window for delayed discovery of corruption. Retention is configurable and does not guarantee a 14-day RPO; RPO depends on the latest restorable transaction-log time. PITR restores a **new instance**. Multi-AZ improves availability, not protection from logical deletion. Final snapshots are retained, with unique names needed if recreating/deleting the same environment repeatedly.
 
@@ -285,7 +285,7 @@ USD, **us-east-1**, 730 hours/month, Linux x86 Fargate On-Demand, two staging/fo
 | Remote state and lock requests allowance | $0.25 | $0.25 |
 | **Estimated total** | **$106.13** | **$201.99** |
 
-**Combined: approximately $308/month.** Budget roughly $310–350/month until measured. Native ECS metrics have no custom-metric ingestion in this design; the metric-math alarm can bill for multiple metrics. Backup storage is assumed within the active database's included allowance; retained snapshots, high database churn, autoscaled storage, burstable CPU credits, load, log volume, extra ALB IPs, and image accumulation increase cost. Internet traffic allowance is only a small planning reserve; AWS's account-level free transfer allowance is not relied on. DNS/domain registration is excluded because DNS hosting is an existing prerequisite. Standard non-exportable ACM public certificates used by ALB, IAM, and standard SSM parameters have no separate fixed charge here. Short migration tasks add negligible compute at this scale.
+**Combined: approximately $308/month.** Budget roughly $310–350/month until measured. Native ECS metrics have no custom-metric ingestion in this design; the metric-math alarm evaluates five underlying metrics. Backup storage is assumed within the active database's included allowance; retained snapshots, high database churn, autoscaled storage, burstable CPU credits, load, log volume, extra ALB IPs, and image accumulation increase cost. Internet traffic allowance is only a small planning reserve; AWS's account-level free transfer allowance is not relied on. DNS/domain registration is excluded because DNS hosting is an existing prerequisite. Standard non-exportable ACM public certificates used by ALB, IAM, and standard SSM parameters have no separate fixed charge here. Short migration tasks add negligible compute at this scale.
 
 Official references: [Fargate](https://aws.amazon.com/fargate/pricing/), [AWS Fargate rate example](https://docs.aws.amazon.com/solutions/latest/prebid-server-deployment-on-aws/cost1.html), [ALB](https://aws.amazon.com/elasticloadbalancing/pricing/), [NAT and public IPv4](https://aws.amazon.com/vpc/pricing/), [RDS MySQL](https://aws.amazon.com/rds/mysql/pricing/), [Secrets Manager](https://aws.amazon.com/secrets-manager/pricing/), [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/), and [ECR](https://aws.amazon.com/ecr/pricing/). Recalculate in AWS Pricing Calculator for the actual account, region, and workload before approval.
 
@@ -295,19 +295,18 @@ See [the recorded validation results](docs/VALIDATION.md). Local application/con
 
 ## Publish when ready
 
-Create an empty public GitHub repository without generated files, then run:
+This delivery already has local checkpoint commits on `main`. Create an empty public GitHub repository without generated files, then run:
 
 ```bash
 cd ea-food-devops-assignment
-git init
-git add .
-git diff --cached --check
 git status --short
-# Review staged contents, especially ignored files and placeholder configuration.
-git commit -m "Implement EA Food DevOps assessment"
+git log -5 --oneline
+# Review the committed source and documented external prerequisites.
 git branch -M main
 git remote add origin https://github.com/YOUR_OWNER/YOUR_REPOSITORY.git
 git push -u origin main
 ```
+
+For a source-only copy without `.git`, first run `git init`, `git add .`, `git commit -m "Implement EA Food DevOps assessment"`, and `git branch -M main`.
 
 No Git remote or publication is performed by this delivery. Configure protected environments before setting `AWS_CONFIGURED=true`.

@@ -28,7 +28,7 @@ Validation performed locally on 3 December 2026. No AWS account was authorized f
 | Terraform formatting | `terraform fmt -check -recursive` passed |
 | Terraform initialization | `terraform init -backend=false` passed with signed AWS provider 5.100.0 and committed lockfile |
 | Terraform validation | `terraform validate` passed |
-| Mocked Terraform tests | **12 passed**: staging/production plans, security controls, and rejection of unsafe production/input/recovery settings |
+| Mocked Terraform tests | **13 passed**: staging/production plans, security controls, and rejection of unsafe production/input/recovery settings, including a running service with a bootstrap placeholder image |
 | Authenticated AWS plans | **Not executed**: no explicitly authorized account, real domain, ACM ARN, or remote backend supplied |
 | Bash syntax and ShellCheck 0.10.0 | Passed for every script |
 | Deployment/rollback behavior | **23 tests passed** using fake AWS CLI/curl; includes migration failure, waiter timeout cleanup, automatic rollback detection, successful pair rollback, rollback failure, bootstrap, stale manifest rejection, image promotion/digest/error handling, invalid task counts, and failed rollback lookups |
@@ -50,6 +50,10 @@ Test toolchain: Docker Engine 28.1.1, Compose 2.35.1, Terraform 1.9.3; final con
 - Dependency review found a deprecated ESLint version and newer application patches. Supported versions and current base-image digests were pinned and tests rerun.
 - `pip-audit -r` attempted to build mysqlclient inside the intentionally compiler-free runtime. Auditing the complete pinned package list with `--no-deps --disable-pip` succeeded without adding build tools to production.
 - The installed Git version lacks `git init -b`; initialization used `git init` with a main branch, and publishing instructions now work with that older Git version.
+- Reusable GitHub workflow permissions were separated from the protected PR plan job so release checks cannot attempt to elevate caller permissions. Third-party actions are pinned to official upstream commit IDs.
+- Migration commands now take a MySQL advisory lock; rollback requires a verified baseline and stops before updates if current service inspection fails. Production promotion validates both staging digests before copying either image.
+- The 5xx denominator now sums target responses and ALB server errors, avoiding double-counting failures that already appear in RequestCount and returning zero during idle periods.
+- Review of the [pinned AWS provider's parameter refresh](https://github.com/hashicorp/terraform-provider-aws/blob/v5.100.0/internal/service/ssm/parameter.go) identified the required `ssm:DescribeParameters` read permission. It uses `Resource: "*"` because [AWS does not support resource scoping for this API](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html); reading parameter values remains restricted to this environment's non-secret deployment configuration. Live authorization still requires AWS verification.
 
 ## Requirement coverage
 

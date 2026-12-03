@@ -66,6 +66,7 @@ run "production" {
     deletion_protection   = true
     log_retention_days    = 30
     enable_services       = true
+    image_tag             = "1111111111111111111111111111111111111111"
   }
   assert {
     condition     = length(aws_nat_gateway.main) == 2 && aws_db_instance.orders.multi_az && aws_db_instance.orders.deletion_protection && aws_db_instance.orders.backup_retention_period == 14
@@ -157,6 +158,11 @@ run "reject_mutable_image_tag" {
   command = plan
   variables { image_tag = "latest" }
   expect_failures = [var.image_tag]
+}
+run "reject_running_placeholder_image" {
+  command = plan
+  variables { enable_services = true }
+  expect_failures = [var.enable_services]
 }
 run "reject_cross_region_certificate" {
   command = plan

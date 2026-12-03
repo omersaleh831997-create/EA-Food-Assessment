@@ -116,9 +116,11 @@ resource "aws_iam_role" "plan" {
 resource "aws_iam_role_policy" "plan" {
   role = aws_iam_role.plan.id
   # Describe/List APIs below do not consistently support resource-level scoping.
+  # Provider refresh uses DescribeParameters for metadata; AWS cannot scope it
+  # to a parameter ARN. GetParameter remains restricted to deployment config.
   # No GetSecretValue, write, PassRole, RunTask, or infrastructure apply rights.
   policy = jsonencode({ Version = "2012-10-17", Statement = [
-    { Effect = "Allow", Action = ["ec2:Describe*", "elasticloadbalancing:Describe*", "rds:Describe*", "rds:ListTagsForResource", "ecs:DescribeClusters", "ecs:DescribeServices", "ecs:DescribeTaskDefinition", "ecs:ListTagsForResource", "cloudwatch:DescribeAlarms", "cloudwatch:ListTagsForResource", "logs:DescribeLogGroups"], Resource = "*" },
+    { Effect = "Allow", Action = ["ec2:Describe*", "elasticloadbalancing:Describe*", "rds:Describe*", "rds:ListTagsForResource", "ecs:DescribeClusters", "ecs:DescribeServices", "ecs:DescribeTaskDefinition", "ecs:ListTagsForResource", "cloudwatch:DescribeAlarms", "cloudwatch:ListTagsForResource", "logs:DescribeLogGroups", "ssm:DescribeParameters"], Resource = "*" },
     { Effect = "Allow", Action = ["logs:ListTagsForResource"], Resource = [for v in aws_cloudwatch_log_group.app : v.arn] },
     { Effect = "Allow", Action = ["ecr:DescribeRepositories", "ecr:GetLifecyclePolicy", "ecr:ListTagsForResource"], Resource = [for v in aws_ecr_repository.app : v.arn] },
     { Effect = "Allow", Action = ["iam:GetRole", "iam:GetRolePolicy", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies"], Resource = "arn:aws:iam::${local.account}:role/${local.name}-*" },

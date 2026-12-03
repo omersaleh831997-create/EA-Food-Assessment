@@ -78,6 +78,10 @@ variable "enable_services" {
   type        = bool
   default     = false
   description = "Bootstrap with zero tasks until images and migrations exist."
+  validation {
+    condition     = !var.enable_services || var.image_tag != "0000000000000000000000000000000000000000"
+    error_message = "Running services require a real release SHA; the zero placeholder is only for zero-task bootstrap."
+  }
 }
 variable "alarm_actions" {
   type        = list(string)
