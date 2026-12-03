@@ -1,4 +1,4 @@
-# Implementation checkpoint
+# Completed implementation checkpoint
 
 The assignment is implemented in this repository. All work stays local: do not
 provision AWS resources, use existing AWS credentials, push images to ECR, or
@@ -8,9 +8,13 @@ publish/push this repository without explicit authorization.
 
 - `52a4026`: original complete application, infrastructure, workflow and runbook implementation.
 - `35dbe61`: separated protected PR plans from reusable read-only CI checks.
-- Latest migration/release hardening commit: MySQL advisory lock, verified rollback
-  baselines, removal of stale success manifests, cleanup wait, and complete digest
-  validation before production promotion.
+- `30dbccf`: migration advisory lock, verified rollback baselines, removal of stale
+  manifests, cleanup wait, and digest validation before production promotion.
+- `da771da`: third-party GitHub Actions pinned to verified official commits.
+- `3b32575`: infrastructure input validation and security tests.
+- `51aa08c`: rollback stops before updates when service inspection fails.
+- `cf799e0`: corrected 5xx metric math, bootstrap-image safeguard, and the
+  provider's required SSM metadata read permission.
 
 ## Most recent evidence
 
@@ -19,18 +23,23 @@ publish/push this repository without explicit authorization.
 - Real MySQL integration passed, including rejection of a competing migration and
   success after releasing the advisory lock.
 - ShellCheck and Bash syntax passed; four GitHub workflows passed actionlint.
-- Terraform fmt/init/validate and 12 mocked-provider test runs passed.
+- Terraform fmt/init/validate and 13 mocked-provider test runs passed.
 - Both applications are running locally as non-root with read-only filesystems.
 - No live AWS plans or deployments were executed; external prerequisites remain
   documented in README and RUNBOOK.
 
-## Current review work
+## Final state
 
-Continue from these files and Git history, not a new implementation. Next checks:
+Implementation and the assessment requirement review are complete. Source,
+documentation, lockfiles, and tests are saved in local Git commits on `main`.
+The Compose environment is healthy with disposable development data. Generated
+Terraform/dependency caches have been removed from the project.
 
-1. Third-party GitHub Actions are pinned to verified official commits (`da771da`); actionlint passed.
-2. Terraform input/security checks now pass, including explicit private-subnet IP settings.
-3. The rollback failure tests passed. Final monitoring formula validation, documentation review, artifact cleanup, and checkpoint commit remain.
+No authorized local implementation work remains. AWS account access, DNS/ACM,
+remote-state bootstrap, GitHub environment protection and variables, live plans,
+and live deployment/recovery verification remain external prerequisites. These
+must not be mistaken for tests completed locally. No Git remote is configured.
 
-See VALIDATION.md for the detailed requirement matrix and evidence. Before a
-checkpoint, run `git diff --check`, commit completed changes, and update this file.
+Continue from these files and Git history if further work is requested; do not
+restart the implementation. See VALIDATION.md for the requirement matrix and
+actual results, README.md for setup/publishing, and RUNBOOK.md for operations.
