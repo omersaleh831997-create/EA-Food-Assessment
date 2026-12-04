@@ -296,6 +296,8 @@ See [the recorded validation results](docs/VALIDATION.md). Local application/con
 
 [Successful GitHub Actions execution](https://github.com/omersaleh831997-create/EA-Food-Assessment/actions/runs/47310130764) for commit `3263ae1` completed on 4 December 2026: Python/Node checks, Terraform validation and 13 mock tests, 23 script behavior tests, both Docker builds, and real MySQL integration passed. The staging and production deployment jobs were **skipped**, because `AWS_CONFIGURED` was unset. This run validates the code locally on a GitHub runner; it does not claim a live AWS deployment.
 
+[Final submission-review CI execution](https://github.com/omersaleh831997-create/EA-Food-Assessment/actions/runs/47315966644) for commit `7f904b5` also passed all checks. Its [checks job](https://github.com/omersaleh831997-create/EA-Food-Assessment/actions/runs/47315966644/job/144982968541) contains the full **verbose mocked-provider plans**, including staging (69 additions), production (71 additions), and `Success! 13 passed, 0 failed.` Open **Terraform validation and verbose mocked plans (no AWS)** to inspect the output. AWS deployment jobs were again skipped.
+
 ## Repository and publication
 
 Repository: [omersaleh831997-create/EA-Food-Assessment](https://github.com/omersaleh831997-create/EA-Food-Assessment). Publication was authorized after local validation. The project preserves its checkpoint commits on `main`. To publish a copy to another empty repository:

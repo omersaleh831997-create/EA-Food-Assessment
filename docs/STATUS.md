@@ -32,6 +32,9 @@ publish/push this repository without explicit authorization.
   ignored `validation-output/terraform-mocked-plans.log` and the updated CI step.
 - README clone commands now use the actual GitHub name `EA-Food-Assessment`.
   Original sections 0–13 are mapped to implementation and evidence in VALIDATION.md.
+- [Final review CI run](https://github.com/omersaleh831997-create/EA-Food-Assessment/actions/runs/47315966644)
+  for `7f904b5` passed all checks with verbose mocked plans visible in logs;
+  staging/production deployment jobs were skipped.
 - Both applications are running locally as non-root with read-only filesystems.
 - No live AWS plans or deployments were executed; external prerequisites remain
   documented in README and RUNBOOK.
