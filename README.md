@@ -2,7 +2,7 @@
 
 Two small services, a reproducible local environment, and an AWS ECS Fargate deployment with controlled migrations, immutable releases, and rollback. The implementation favors a single understandable Terraform root over modules or Kubernetes.
 
-**No AWS resources were provisioned, no images were pushed to ECR, and no repository was published during this assessment.** Local test evidence and explicit AWS limitations are recorded in [VALIDATION.md](docs/VALIDATION.md). Operational procedures are in [RUNBOOK.md](RUNBOOK.md).
+**No AWS resources were provisioned and no images were pushed to ECR during this assessment.** Local test evidence and explicit AWS limitations are recorded in [VALIDATION.md](docs/VALIDATION.md). Operational procedures are in [RUNBOOK.md](RUNBOOK.md).
 
 ## Architecture
 
@@ -293,9 +293,9 @@ Official references: [Fargate](https://aws.amazon.com/fargate/pricing/), [AWS Fa
 
 See [the recorded validation results](docs/VALIDATION.md). Local application/container behavior and Terraform schema/mock behavior are testable without AWS. Real plans, AWS IAM authorization, DNS/TLS, live ECS deployment/rollback, alarms, and PITR still require the account and prerequisites above. No test results or live Terraform plan outputs have been invented.
 
-## Publish when ready
+## Repository and publication
 
-This delivery already has local checkpoint commits on `main`. Create an empty public GitHub repository without generated files, then run:
+Repository: [omersaleh831997-create/EA-Food-Assessment](https://github.com/omersaleh831997-create/EA-Food-Assessment). Publication was authorized after local validation. The project preserves its checkpoint commits on `main`. To publish a copy to another empty repository:
 
 ```bash
 cd ea-food-devops-assignment
@@ -309,4 +309,4 @@ git push -u origin main
 
 For a source-only copy without `.git`, first run `git init`, `git add .`, `git commit -m "Implement EA Food DevOps assessment"`, and `git branch -M main`.
 
-No Git remote or publication is performed by this delivery. Configure protected environments before setting `AWS_CONFIGURED=true`.
+If the copy already has an `origin`, use `git remote set-url origin` instead of `git remote add origin`. Configure protected environments before setting `AWS_CONFIGURED=true`; code publication does not require AWS deployment.

@@ -80,7 +80,7 @@ Test toolchain: Docker Engine 28.1.1, Compose 2.35.1, Terraform 1.9.3; final con
 | Monitoring | `infra/monitoring.tf`: per-service CPU and unhealthy-target alarms, ALB+target 5xx metric math with zero-traffic guard, configurable notification actions |
 | Recovery procedures | `RUNBOOK.md`: current/known-good releases, logs/stability, failure response, new-instance PITR, restore verification, managed secret cutover, preserve source |
 | Communication | README architecture Mermaid, setup, tests, bootstrap, workflows/approvals, trade-offs, limits, future improvements, per-environment cost breakdown |
-| Safety | No live infrastructure or registry writes, no credentials committed, no publication; only scoped local work and public dependency downloads |
+| Safety | No live infrastructure or registry writes, no credentials committed; publication was separately authorized after local validation |
 
 ## External verification still required
 
@@ -88,4 +88,4 @@ A valid AWS environment is required to validate actual IAM authorization, region
 
 Before any live deployment: bootstrap the secured backend, provide actual DNS/certificate inputs, install/reuse the account OIDC provider, configure GitHub environment reviewers/branch restrictions and variables, and review fresh authenticated plans for both environments using README commands. SNS actions default to empty until an existing topic is supplied. Production database-user privilege and rotation handling are documented trade-offs. Cost totals are approximate workload estimates, with RDS rates explicitly unverified.
 
-The local Compose environment was left healthy with disposable sample data. Downloaded tooling/dependency caches inside the project were removed after verification; lockfiles and source remain. Git is maintained locally on `main` with checkpoint commits. No remote or push has been configured.
+The local Compose environment was left healthy with disposable sample data. Downloaded tooling/dependency caches inside the project were removed after verification; lockfiles and source remain. Git preserves checkpoint commits on `main`. After local validation, publication was authorized to `omersaleh831997-create/EA-Food-Assessment`, now configured as `origin`. This authorization does not extend to AWS provisioning or ECR publishing.

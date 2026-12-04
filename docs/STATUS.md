@@ -38,7 +38,8 @@ Terraform/dependency caches have been removed from the project.
 No authorized local implementation work remains. AWS account access, DNS/ACM,
 remote-state bootstrap, GitHub environment protection and variables, live plans,
 and live deployment/recovery verification remain external prerequisites. These
-must not be mistaken for tests completed locally. No Git remote is configured.
+must not be mistaken for tests completed locally. Publication was subsequently
+authorized to `omersaleh831997-create/EA-Food-Assessment`; `origin` points there.
 
 Continue from these files and Git history if further work is requested; do not
 restart the implementation. See VALIDATION.md for the requirement matrix and
