@@ -1,6 +1,35 @@
 # Validation evidence and final requirement review
 
-Validation performed locally on 3 December 2026. No AWS account was authorized for live use. Existing credential directories were not used. No Terraform apply, live AWS plan, ECR push, infrastructure creation, or GitHub publication was performed.
+Initial local validation was performed on 3 December 2026; the final submission review and verbose mocked-provider run were performed on 4 December 2026. No AWS account was authorized for live use. AWS credential directories were not used. No Terraform apply, authenticated AWS plan, ECR push, or infrastructure creation was performed. GitHub publication was separately authorized and completed.
+
+## CI and genuine mocked plan evidence
+
+The [successful GitHub Actions run for `3263ae1`](https://github.com/omersaleh831997-create/EA-Food-Assessment/actions/runs/47310130764) completed on 4 December 2026. Its checks job passed Python/Node lint and tests, Terraform validation/mock tests, script tests, Docker builds and MySQL integration. Its staging and production jobs were **skipped**. The repository variable `AWS_CONFIGURED` was confirmed unset during this review.
+
+The final review executed this command with Terraform 1.9.3 and the locked AWS provider 5.100.0:
+
+```bash
+terraform -chdir=infra init -backend=false -input=false -lockfile=readonly
+terraform -chdir=infra test -verbose -no-color
+```
+
+**This is mocked-provider plan output, not an authenticated AWS plan.** The actual command exited with status 0 and generated 647,053 bytes of verbose text locally. The following lines are copied from that output; intervening resource blocks and other tests are omitted:
+
+```text
+  run "staging"... pass
+...
+Plan: 69 to add, 0 to change, 0 to destroy.
+...
+  run "production"... pass
+...
+Plan: 71 to add, 0 to change, 0 to destroy.
+...
+Success! 13 passed, 0 failed.
+```
+
+The staging test exercises zero-task bootstrap; the production test supplies a synthetic SHA and enables two tasks per service. Rejection tests intentionally supply invalid inputs and expect validation failures; their partial plan counts are not deployable environment plans. All runs use `command = plan` and the `mock_provider "aws"` declared in `infra/tests/environments.tftest.hcl`. Account IDs, domains, certificate/secret identifiers, and the IAM policy-document data source are test fixtures. Computed attributes can remain unknown; actual IAM authorization and AWS availability are not verified.
+
+The complete local output is retained in ignored `validation-output/terraform-mocked-plans.log`. The reusable CI workflow now executes the same verbose command under **Terraform validation and verbose mocked plans (no AWS)**, preceded by an explicit mocked-output label. Expand that step to inspect complete plan details; no binary plan or Terraform state is published. Local AWS environment credentials were cleared for the test, credential/config files were redirected to `/dev/null`, and metadata access was disabled. CI uses no AWS identity for this job.
 
 ## Executed checks
 
@@ -55,32 +84,38 @@ Test toolchain: Docker Engine 28.1.1, Compose 2.35.1, Terraform 1.9.3; final con
 - The 5xx denominator now sums target responses and ALB server errors, avoiding double-counting failures that already appear in RequestCount and returning zero during idle periods.
 - Review of the [pinned AWS provider's parameter refresh](https://github.com/hashicorp/terraform-provider-aws/blob/v5.100.0/internal/service/ssm/parameter.go) identified the required `ssm:DescribeParameters` read permission. It uses `Resource: "*"` because [AWS does not support resource scoping for this API](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html); reading parameter values remains restricted to this environment's non-secret deployment configuration. Live authorization still requires AWS verification.
 
-## Requirement coverage
+## Final requirement coverage
+
+The original sections 0–13 were reviewed against source, configuration, scripts and documentation. Every requested repository deliverable is present. The table distinguishes implemented controls from the live AWS and GitHub environment configuration prerequisites; it does not count mocked tests as live execution.
 
 | Assessment area | Implementation / evidence |
 |---|---|
-| Minimal Django + MySQL | `apps/orders-api`: Order model, migration, idempotent sample command, ORM endpoint, database readiness/error handling, Gunicorn, environment configuration, ten tests |
-| Minimal Node service | `apps/notify-svc`: built-in HTTP, health logging, notify route, graceful signals, endpoint tests |
-| Secure containers | Both Dockerfiles: multiple stages, digest-pinned small bases, non-root users, dependency caching, no secrets; `.dockerignore` files |
-| Compose | Three services, database health dependency, isolated database network, persistent volume, localhost ports, migrations and samples; integration passed |
-| VPC and subnet separation | `infra/network.tf`: two public, two private app, two isolated DB subnets across two AZs; IGW, NAT and route tables |
-| Fargate | `infra/ecs.tf`: private/no-public-IP tasks, 256 CPU/512 MiB, IP target groups, circuit-breaker rollback, per-service logs, production AZ rebalancing |
-| Registry and initial deployment | `infra/ecr.tf`: encrypted immutable repositories, scanning, untagged expiry; zero-task bootstrap and SHA releases documented |
-| HTTPS and routing | `infra/alb.tf`: configurable ACM certificate, HTTP redirect, HTTPS listener, separate `/orders*` and `/notify*` rules, default JSON 404, `/health` checks |
-| RDS | `infra/database.tf`: private encrypted MySQL, required TLS, managed secret, configurable backups, Multi-AZ/deletion protection in production |
-| Secret boundary | Orders-only runtime secret injection and exact-secret IAM; notification has neither database secrets nor database network access |
-| IAM and OIDC | `infra/iam.tf`: separate execution roles, scoped deployment/plan roles, exact repo/environment + audience trust; no static access keys; no unused app task roles |
-| Security groups | `infra/security.tf`: ALB to app ports only, orders to MySQL only, no public task/DB ingress, HTTPS-only task internet egress |
-| Environment separation | Shared Terraform root, two tfvars, distinct backend keys/workspace prefixes, names/tags, separate VPCs and resources |
-| PR validation and planning | `ci.yml` and `pull-request.yml`: lint/tests/builds/Compose/Terraform validation, protected read-only real plans for reviewed internal PRs; no identity for forks |
-| Staging release | `release.yml`, `publish.sh`, `deploy.sh`: repeat checks, SHA push, one migration task, both services, stability and HTTPS smoke checks |
-| Production approval/promotion | Protected `production` environment setup documented; same verified staging digests copied without rebuild; controlled migrations and health verification |
-| Operational rollback | `rollback.yml`, `rollback.sh`: artifact provenance, current/previous ARNs, pair restoration, exact-revision verification, nonzero failure; 23 behavior tests |
+| 0–1: scope and autonomy | Two minimal services and one repository; no Kubernetes, queues, frontend, auth or unrelated features; local work committed, publication authorized separately |
+| 2.1: Django + MySQL | `apps/orders-api`: GET health/orders, Order ORM model, migration, idempotent samples, environment DB settings, Gunicorn, stderr/stdout logs, DEBUG false, host validation, sanitized DB failures, ten tests |
+| 2.2: Node service | `apps/notify-svc`: built-in HTTP, GET health/notify, per-health-request logging, graceful signals, endpoint tests |
+| 3: secure containers | Both Dockerfiles: multiple stages, digest-pinned small bases, non-root users, pinned dependencies, caching, startup commands, no secrets; `.dockerignore` files |
+| 3: Compose | Three services, database health dependency, isolated database network, persistent volume, localhost ports, disposable credentials, `.env.example`, migrations and samples; builds, SQL/ORM reads, endpoints, logs and non-root integration passed |
+| 4.1: networking | `infra/network.tf`: two public, two private app, two isolated DB subnets across two AZs; IGW, NAT, route tables and RDS subnet group; one staging/two production NATs with trade-off documented |
+| 4.2: Fargate | `infra/ecs.tf`: cluster, separate definitions/services, private/no-public-IP tasks, 256 CPU/512 MiB, SHA images, IP target groups, circuit-breaker rollback, per-service logs, production AZ rebalancing |
+| 4.3: ECR | `infra/ecr.tf`: separate encrypted immutable repositories, scanning, untagged retention policy, tagged rollback images retained; zero-task bootstrap and first-image sequence documented |
+| 4.4: HTTPS and routing | `infra/alb.tf`: public ALB, configurable regional ACM certificate, HTTP redirect, HTTPS listener, exact `/orders` + `/orders/*` and `/notify` + `/notify/*` rules, default JSON 404, IP target groups with `/health`; DNS/certificate prerequisites documented |
+| 4.5: RDS | `infra/database.tf`: private encrypted MySQL, required TLS, managed secret, staging Single-AZ micro/7-day backups, production Multi-AZ small/14-day backups/deletion protection; retention rationale documented |
+| 4.6: secrets | RDS-managed password kept out of Terraform state/config/outputs; orders-only runtime secret injection and exact-secret IAM; no notification secret access; master-user privilege and rotation limits documented |
+| 4.7: IAM and OIDC | `infra/iam.tf`: separate execution roles, scoped deployment/plan roles, exact repo/environment + audience trust; no static access keys; app task roles omitted because no application AWS calls need them |
+| 4.8: security groups | `infra/security.tf`: public ALB 80/443, ALB to app ports only, orders/migration tasks to MySQL 3306 only, no public task/DB ingress, HTTPS-only task internet egress |
+| 4.9: environment separation | Shared Terraform root, staging/production tfvars, one/two tasks after deployment, distinct backend keys/workspace prefixes, configurable region, names/tags, separate VPCs/resources; secure backend bootstrap documented |
+| 5.1: PR validation and planning | `ci.yml` and `pull-request.yml`: Python/Node lint/tests, Docker builds, fmt/init/validate, verbose mock plans, protected read-only authenticated plans for reviewed internal PRs after AWS setup; no identity for forks; no apply job |
+| 5.2: staging release | `release.yml`, `publish.sh`, `deploy.sh`: main checks, OIDC ECR authentication, SHA builds/pushes, one locked migration task, separate service updates, stability and HTTPS smoke checks; unhealthy deployment fails the job |
+| 5.3: production approval/promotion | Protected `production` environment and reviewer settings documented as external configuration; exact verified staging digests copied without rebuild; controlled migrations and health verification |
+| 5.4 and 7.1: rollback | `rollback.yml`, `rollback.sh`, RUNBOOK: bad deployment/current/known-good identification, artifact provenance, pair restoration, exact-revision and smoke verification, logs, failure response and nonzero status; schema changes are not reversed |
 | Infrastructure/release ownership | Terraform template revisions referenced through non-secret SSM; live task definition and desired count owned by deployment scripts |
-| Monitoring | `infra/monitoring.tf`: per-service CPU and unhealthy-target alarms, ALB+target 5xx metric math with zero-traffic guard, configurable notification actions |
-| Recovery procedures | `RUNBOOK.md`: current/known-good releases, logs/stability, failure response, new-instance PITR, restore verification, managed secret cutover, preserve source |
-| Communication | README architecture Mermaid, setup, tests, bootstrap, workflows/approvals, trade-offs, limits, future improvements, per-environment cost breakdown |
-| Safety | No live infrastructure or registry writes, no credentials committed; publication was separately authorized after local validation |
+| 6: monitoring and backups | Separate CloudWatch log groups/retention and task logging; CPU >80% for five minutes, unhealthy targets >0 over multiple periods, ALB+target 5xx >5% with metric math and zero-traffic guard; 7/14-day RDS backups; rationale and optional notification actions documented |
+| 7.2: PITR runbook | Required UTC recovery time/latest restorable time, new-instance restore, isolated data/schema verification, endpoint/managed-secret updates, controlled cutover, health/log checks, failure response and preservation of the original database |
+| 8 and 8.1–8.4: README | Overview, accurate Mermaid with both AZs/subnet tiers/AWS integrations, structure, prerequisites, clone/Compose/endpoints/tests, Terraform/deployment, environment differences, CI/approval/rollback/security, monitoring/backups, trade-offs/future improvements, itemized regional monthly estimates and honest limitations; successful CI link included |
+| 9 and 13: delivery | Required apps/infra/workflows/scripts/Compose/env example/gitignore/README/RUNBOOK present; Git history retained, public GitHub repository and ZIP delivery; clone instructions use `EA-Food-Assessment` |
+| 10: validation | Application installs/lints/checks/tests, builds/Compose/MySQL/non-root/log checks, Terraform fmt/init/validate/mock plans, workflow/script checks and secret/generated-file review recorded above; no fabricated authenticated plan |
+| 11: AWS safety | No live infrastructure or registry writes, no unauthorized AWS credentials, no real credentials committed; GitHub publication has separate explicit authorization |
+| 12: final weighted review | IaC 30%, CI/CD/rollback 25%, security 20%, reliability 15%, communication 10% all mapped above; live verification and external setup remain explicitly separated from implementation |
 
 ## External verification still required
 

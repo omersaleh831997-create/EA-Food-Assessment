@@ -15,6 +15,8 @@ publish/push this repository without explicit authorization.
 - `51aa08c`: rollback stops before updates when service inspection fails.
 - `cf799e0`: corrected 5xx metric math, bootstrap-image safeguard, and the
   provider's required SSM metadata read permission.
+- `3263ae1`: authorized publication to the public submission repository;
+  [GitHub CI passed](https://github.com/omersaleh831997-create/EA-Food-Assessment/actions/runs/47310130764).
 
 ## Most recent evidence
 
@@ -24,6 +26,12 @@ publish/push this repository without explicit authorization.
   success after releasing the advisory lock.
 - ShellCheck and Bash syntax passed; four GitHub workflows passed actionlint.
 - Terraform fmt/init/validate and 13 mocked-provider test runs passed.
+- Final submission review generated genuine `terraform test -verbose -no-color`
+  output: staging 69 additions, production 71 additions, 13 tests passed. These
+  are synthetic mocked plans, not authenticated AWS plans. Full output is in
+  ignored `validation-output/terraform-mocked-plans.log` and the updated CI step.
+- README clone commands now use the actual GitHub name `EA-Food-Assessment`.
+  Original sections 0–13 are mapped to implementation and evidence in VALIDATION.md.
 - Both applications are running locally as non-root with read-only filesystems.
 - No live AWS plans or deployments were executed; external prerequisites remain
   documented in README and RUNBOOK.
@@ -32,8 +40,9 @@ publish/push this repository without explicit authorization.
 
 Implementation and the assessment requirement review are complete. Source,
 documentation, lockfiles, and tests are saved in local Git commits on `main`.
-The Compose environment is healthy with disposable development data. Generated
-Terraform/dependency caches have been removed from the project.
+The Compose environment was verified with disposable development data. Generated
+Terraform/dependency caches are excluded from submission; the local verbose
+mocked output is retained separately from tracked source.
 
 No authorized local implementation work remains. AWS account access, DNS/ACM,
 remote-state bootstrap, GitHub environment protection and variables, live plans,

@@ -39,13 +39,18 @@ jobs:
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
           terraform_version: 1.9.3
-      - name: Terraform offline validation and mocked plans
+      - name: Terraform validation and verbose mocked plans (no AWS)
         working-directory: infra
+        env:
+          AWS_EC2_METADATA_DISABLED: 'true'
+          AWS_SHARED_CREDENTIALS_FILE: /dev/null
+          AWS_CONFIG_FILE: /dev/null
         run: |
           terraform fmt -check -recursive
-          terraform init -backend=false -input=false
+          terraform init -backend=false -input=false -lockfile=readonly
           terraform validate
-          terraform test
+          echo 'MOCKED PROVIDER PLAN OUTPUT — synthetic inputs; not an authenticated AWS plan.'
+          terraform test -verbose -no-color
       - name: Bash and deployment behavior tests
         run: |
           for script in scripts/*.sh; do bash -n "$script"; done

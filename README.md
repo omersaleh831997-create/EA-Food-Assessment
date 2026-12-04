@@ -75,7 +75,7 @@ The RDS primary AZ is selected by AWS; the diagram's A/B labels illustrate place
 ## Repository
 
 ```text
-ea-food-devops-assignment/
+EA-Food-Assessment/
 ├── apps/
 │   ├── orders-api/       # Django ORM, migration, sample-data command, tests, Dockerfile
 │   └── notify-svc/       # Node HTTP service, endpoint tests, npm lockfile, Dockerfile
@@ -97,7 +97,8 @@ ea-food-devops-assignment/
 Prerequisites: Docker Engine with Compose v2, Bash, curl, jq, and free localhost ports 8000 and 3000. No AWS account, Python, or Node installation is needed to run the containers. Linux x86-64 was tested; builds target x86-64 for Fargate. The initial build downloads public images, packages, and the public AWS RDS CA bundle.
 
 ```bash
-cd ea-food-devops-assignment
+git clone https://github.com/omersaleh831997-create/EA-Food-Assessment.git
+cd EA-Food-Assessment
 docker compose up --build -d
 docker compose ps
 curl --fail http://127.0.0.1:8000/health
@@ -151,10 +152,10 @@ Terraform 1.9.3 and the locked AWS provider are used. No credentials are needed 
 terraform -chdir=infra fmt -check -recursive
 terraform -chdir=infra init -backend=false -input=false
 terraform -chdir=infra validate
-terraform -chdir=infra test
+terraform -chdir=infra test -verbose -no-color
 ```
 
-The thirteen Terraform test runs use a mocked provider and synthetic identifiers. They do **not** constitute authenticated AWS plans. The ignored `.terraform/` directory can be deleted and recreated by `init`.
+The thirteen Terraform test runs use a mocked provider and synthetic identifiers. `-verbose -no-color` prints genuine Terraform-generated plan details in the terminal and the CI step **Terraform validation and verbose mocked plans (no AWS)**. This is **mocked plan output, not an authenticated AWS plan**; it cannot prove AWS permissions or resource availability. The ignored `.terraform/` directory can be deleted and recreated by `init`.
 
 ## AWS prerequisites and state
 
@@ -293,12 +294,14 @@ Official references: [Fargate](https://aws.amazon.com/fargate/pricing/), [AWS Fa
 
 See [the recorded validation results](docs/VALIDATION.md). Local application/container behavior and Terraform schema/mock behavior are testable without AWS. Real plans, AWS IAM authorization, DNS/TLS, live ECS deployment/rollback, alarms, and PITR still require the account and prerequisites above. No test results or live Terraform plan outputs have been invented.
 
+[Successful GitHub Actions execution](https://github.com/omersaleh831997-create/EA-Food-Assessment/actions/runs/47310130764) for commit `3263ae1` completed on 4 December 2026: Python/Node checks, Terraform validation and 13 mock tests, 23 script behavior tests, both Docker builds, and real MySQL integration passed. The staging and production deployment jobs were **skipped**, because `AWS_CONFIGURED` was unset. This run validates the code locally on a GitHub runner; it does not claim a live AWS deployment.
+
 ## Repository and publication
 
 Repository: [omersaleh831997-create/EA-Food-Assessment](https://github.com/omersaleh831997-create/EA-Food-Assessment). Publication was authorized after local validation. The project preserves its checkpoint commits on `main`. To publish a copy to another empty repository:
 
 ```bash
-cd ea-food-devops-assignment
+cd EA-Food-Assessment
 git status --short
 git log -5 --oneline
 # Review the committed source and documented external prerequisites.
