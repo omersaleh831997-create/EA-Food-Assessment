@@ -1,6 +1,21 @@
 # Validation evidence and final requirement review
 
-Initial local validation was performed on 3 December 2026; the final submission review and verbose mocked-provider run were performed on 4 December 2026. No AWS account was authorized for live use. AWS credential directories were not used. No Terraform apply, authenticated AWS plan, ECR push, or infrastructure creation was performed. GitHub publication was separately authorized and completed.
+Initial local validation was performed on 3 December 2026; the final submission review and verbose mocked-provider run were performed on 4 December 2026. Those checks did not use AWS credentials. Subsequently supplied sanitized evidence records successful authenticated staging and production plans using an explicitly authorized sandbox profile. Both files were reviewed and added on 6 December 2026; the files do not record their execution date or process exit code. No Terraform apply, ECR push, or infrastructure creation was performed. GitHub publication was separately authorized and completed.
+
+## Authenticated Terraform plan evidence
+
+| Environment | Actual plan summary | Reviewed evidence |
+|---|---|---|
+| Staging | **69 to add, 0 to change, 0 to destroy** | [staging-plan.txt](terraform-plans/staging-plan.txt) |
+| Production | **71 to add, 0 to change, 0 to destroy** | [production-plan.txt](terraform-plans/production-plan.txt) |
+
+Both supplied files contain complete Terraform resource plans and final summaries, with no error or warning diagnostics. The counts independently match 69 staging and 71 production resource creation blocks. Production adds a second NAT Gateway and Elastic IP. Environment names, VPC CIDRs, database sizes, backup/log retention, Multi-AZ and deletion-protection settings match the committed environment configurations; both ECS services retain zero-task bootstrap.
+
+The provenance notes identify Terraform 1.9.3, AWS provider 5.100.0, successful `aws sts get-caller-identity` verification with an explicitly supplied sandbox profile, and read-only AWS planning. Planning ran in isolated temporary copies whose S3 backend was replaced with `backend "local" {}`. Inputs used `staging.example.invalid` / `production.example.invalid`, a dummy ACM certificate identifier, `planning-only-placeholder-state-bucket`, and `create_oidc_provider=false`. No certificate or backend bucket was queried or created. No apply or resource mutation occurred.
+
+These are supplied authenticated plan records, separate from the mocked CI evidence below. This documentation update reviewed existing outputs; it did not rerun Terraform or independently repeat STS authentication. Successful plan summaries are the execution evidence; an original exit status is not available. The plans do not demonstrate remote-state access, usable ACM/DNS inputs, authorization of the generated deployment/plan roles, resource availability at apply time, or live deployment/recovery behavior.
+
+The full text was reviewed for credentials, account/principal identifiers, certificate details, and secret-bearing fields. Account identifiers are already replaced with `[REDACTED_AWS_ACCOUNT_ID]`; no unredacted account numbers, access keys, tokens, private keys, or secret values were found. Database secrets remain unknown computed attributes. The published copies normalize line endings and repair three escape-character typos in each explanatory header (`aws`, `terraform`, `backend`); the Terraform plan bodies are otherwise unchanged. Binary plans and state are not included.
 
 ## CI and genuine mocked plan evidence
 
@@ -60,14 +75,14 @@ The complete local output is retained in ignored `validation-output/terraform-mo
 | Terraform initialization | `terraform init -backend=false` passed with signed AWS provider 5.100.0 and committed lockfile |
 | Terraform validation | `terraform validate` passed |
 | Mocked Terraform tests | **13 passed**: staging/production plans, security controls, and rejection of unsafe production/input/recovery settings, including a running service with a bootstrap placeholder image |
-| Authenticated AWS plans | **Not executed**: no explicitly authorized account, real domain, ACM ARN, or remote backend supplied |
+| Authenticated AWS plans | **Successful supplied outputs reviewed**: [staging](terraform-plans/staging-plan.txt) **69 add / 0 change / 0 destroy**; [production](terraform-plans/production-plan.txt) **71 add / 0 change / 0 destroy**; authenticated sandbox profile, temporary local backend and placeholder DNS/ACM/state inputs; no apply |
 | Bash syntax and ShellCheck 0.10.0 | Passed for every script |
 | Deployment/rollback behavior | **23 tests passed** using fake AWS CLI/curl; includes migration failure, waiter timeout cleanup, automatic rollback detection, successful pair rollback, rollback failure, bootstrap, stale manifest rejection, image promotion/digest/error handling, invalid task counts, and failed rollback lookups |
 | GitHub Actions syntax | actionlint 1.7.7 passed for all four workflows |
 | Documentation command syntax | Every Bash code block parsed successfully; AWS commands were reviewed against implementation and relevant official documentation |
 | Python vulnerability audit | pip-audit 2.10.1 found **no known vulnerabilities** in the six explicitly pinned runtime requirements (`--no-deps --disable-pip`); this is not a base-OS/container audit |
 | Node vulnerability audit | npm reported **0 vulnerabilities** after the dependency refresh; final clean-install audit repeated |
-| Secret/generated-file review | Project-only pattern and staged-file review; no real keys, tokens, private keys, `.env`, state, plans, or generated dependency trees included |
+| Secret/generated-file review | Project-only pattern and staged-file review; no real keys, tokens, private keys, `.env`, state, binary plans, or generated dependency trees included; reviewed sanitized plan text is included above |
 
 Test toolchain: Docker Engine 28.1.1, Compose 2.35.1, Terraform 1.9.3; final containers run Python 3.12.16, Node 22.23.5, and MySQL 8.4.13. The host has Python 3.8/Node 18, so application dependency installation, linting, and endpoint tests ran in disposable containers with the intended supported runtimes. Final uncompressed application image sizes were approximately **161 MiB orders** and **160 MiB notify**. Build tools and Node development dependencies are absent from runtime stages.
 
@@ -115,13 +130,13 @@ The original sections 0–13 were reviewed against source, configuration, script
 | 7.2: PITR runbook | Required UTC recovery time/latest restorable time, new-instance restore, isolated data/schema verification, endpoint/managed-secret updates, controlled cutover, health/log checks, failure response and preservation of the original database |
 | 8 and 8.1–8.4: README | Overview, accurate Mermaid with both AZs/subnet tiers/AWS integrations, structure, prerequisites, clone/Compose/endpoints/tests, Terraform/deployment, environment differences, CI/approval/rollback/security, monitoring/backups, trade-offs/future improvements, itemized regional monthly estimates and honest limitations; successful CI link included |
 | 9 and 13: delivery | Required apps/infra/workflows/scripts/Compose/env example/gitignore/README/RUNBOOK present; Git history retained, public GitHub repository and ZIP delivery; clone instructions use `EA-Food-Assessment` |
-| 10: validation | Application installs/lints/checks/tests, builds/Compose/MySQL/non-root/log checks, Terraform fmt/init/validate/mock plans, workflow/script checks and secret/generated-file review recorded above; no fabricated authenticated plan |
+| 10: validation | Application installs/lints/checks/tests, builds/Compose/MySQL/non-root/log checks, Terraform fmt/init/validate/mock plans, workflow/script checks and secret/generated-file review recorded above; successful sanitized authenticated plans linked above for both environments |
 | 11: AWS safety | No live infrastructure or registry writes, no unauthorized AWS credentials, no real credentials committed; GitHub publication has separate explicit authorization |
 | 12: final weighted review | IaC 30%, CI/CD/rollback 25%, security 20%, reliability 15%, communication 10% all mapped above; live verification and external setup remain explicitly separated from implementation |
 
 ## External verification still required
 
-A valid AWS environment is required to validate actual IAM authorization, regional RDS offerings, ACM/DNS, ALB TLS/routing, ECS deployment/circuit-breaker behavior, metric alarm transitions, and PITR. The CLI behavior tests use test doubles; the Terraform runs use mocked providers. Neither is a live AWS test, and there is no fabricated plan output.
+A deployment-ready AWS environment is still required to validate the generated roles' IAM authorization, regional RDS offerings, ACM/DNS, ALB TLS/routing, ECS deployment/circuit-breaker behavior, metric alarm transitions, and PITR. The CLI behavior tests use test doubles and the CI Terraform tests use mocked providers. Separate authenticated plans are now documented above, with local-backend and placeholder-input limitations. They do not establish live deployment success.
 
 Before any live deployment: bootstrap the secured backend, provide actual DNS/certificate inputs, install/reuse the account OIDC provider, configure GitHub environment reviewers/branch restrictions and variables, and review fresh authenticated plans for both environments using README commands. SNS actions default to empty until an existing topic is supplied. Production database-user privilege and rotation handling are documented trade-offs. Cost totals are approximate workload estimates, with RDS rates explicitly unverified.
 

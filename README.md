@@ -2,7 +2,7 @@
 
 Two small services, a reproducible local environment, and an AWS ECS Fargate deployment with controlled migrations, immutable releases, and rollback. The implementation favors a single understandable Terraform root over modules or Kubernetes.
 
-**No AWS resources were provisioned and no images were pushed to ECR during this assessment.** Local test evidence and explicit AWS limitations are recorded in [VALIDATION.md](docs/VALIDATION.md). Operational procedures are in [RUNBOOK.md](RUNBOOK.md).
+**No AWS resources were provisioned and no images were pushed to ECR during this assessment.** Successful authenticated Terraform plans are included for [staging](docs/terraform-plans/staging-plan.txt) (69 additions) and [production](docs/terraform-plans/production-plan.txt) (71 additions), each with zero changes or deletions. They used a temporary local backend and placeholder DNS/certificate inputs. Test evidence and the planning limitations are recorded in [VALIDATION.md](docs/VALIDATION.md). Operational procedures are in [RUNBOOK.md](RUNBOOK.md).
 
 ## Architecture
 
@@ -85,7 +85,9 @@ EA-Food-Assessment/
 ├── .github/workflows/   # Reusable CI, PR plans, approved release, rollback
 ├── scripts/             # Deployment, image promotion, smoke tests, rollback
 │   └── tests/           # AWS CLI test double; success and failure-path tests
-├── docs/VALIDATION.md
+├── docs/
+│   ├── VALIDATION.md     # Executed checks and requirement coverage
+│   └── terraform-plans/ # Sanitized authenticated staging/production plan text
 ├── docker-compose.yml
 ├── .env.example
 ├── README.md
@@ -157,6 +159,19 @@ terraform -chdir=infra test -verbose -no-color
 
 The thirteen Terraform test runs use a mocked provider and synthetic identifiers. `-verbose -no-color` prints genuine Terraform-generated plan details in the terminal and the CI step **Terraform validation and verbose mocked plans (no AWS)**. This is **mocked plan output, not an authenticated AWS plan**; it cannot prove AWS permissions or resource availability. The ignored `.terraform/` directory can be deleted and recreated by `init`.
 
+## Authenticated Terraform plan evidence
+
+The supplied sanitized outputs record successful read-only AWS-authenticated planning with Terraform 1.9.3 and AWS provider 5.100.0. Both contain a completed plan summary and no error or warning diagnostics; the resource blocks match the reported counts.
+
+| Environment | Add | Change | Destroy | Full plan |
+|---|---:|---:|---:|---|
+| Staging | 69 | 0 | 0 | [staging-plan.txt](docs/terraform-plans/staging-plan.txt) |
+| Production | 71 | 0 | 0 | [production-plan.txt](docs/terraform-plans/production-plan.txt) |
+
+The evidence notes record successful STS identity verification with an explicitly supplied sandbox profile. Planning used isolated temporary copies with a local backend, reserved `.invalid` hostnames, a dummy ACM certificate identifier, and a placeholder state bucket. `create_oidc_provider=false` and `enable_services=false` kept OIDC creation disabled and both services at zero tasks. Production's extra NAT Gateway and Elastic IP account for its two additional resources. Account/principal identifiers are redacted; no credentials or secret values were found in the reviewed text.
+
+These plans establish authenticated planning, but do not validate the S3/DynamoDB backend, a real certificate/domain, deployment-role permissions, or running AWS services. No apply or AWS resource creation occurred. Only the reviewed sanitized text is published; binary plans and state remain excluded. See [validation details](docs/VALIDATION.md#authenticated-terraform-plan-evidence) for provenance and review limits.
+
 ## AWS prerequisites and state
 
 Terraform rejects invalid hostnames, cross-region certificate ARNs, non-positive/fractional task counts, and VPC CIDRs that would produce invalid subnet sizes. The VPC CIDR supports IPv4 prefixes /16 through /20; each subnet adds eight prefix bits.
@@ -194,7 +209,7 @@ terraform -chdir=infra init -reconfigure \
 terraform -chdir=infra plan -var-file=environments/production.tfvars -out=production.tfplan
 ```
 
-These are future authenticated plan commands, not results obtained during the assessment. Treat saved plans and state as sensitive and never commit or upload them to public artifacts. Only a separately authorized operator applies a reviewed saved plan. GitHub has no infrastructure apply job or apply-capable role.
+These commands describe deployment-ready planning with the real remote backend and DNS/certificate inputs. The completed assessment plans linked above instead used isolated local backends and documented placeholders. Treat binary plans, unsanitized output, and state as sensitive and never commit or upload them to public artifacts. Only a separately authorized operator applies a fresh reviewed saved plan. GitHub has no infrastructure apply job or apply-capable role.
 
 ## Initial deployment and ownership
 
@@ -233,7 +248,7 @@ Both plan environments need `PLAN_ROLE_ARN`, `AWS_REGION`, `STATE_REGION`, `STAT
 - **Production:** waits for human environment approval after staging succeeds. Promotion reads the digest manifest from that same workflow run. Artifacts include both before/after task-definition ARNs and SHA/digests, retained for 90 days. Archive successful manifests longer if your rollback policy needs them. The first deployment has no previous live release. Rollback accepts only a manifest with `baseline_verified=true`; a failed retry removes any stale `release.json` before starting.
 - **Concurrency:** release and rollback share one non-cancelling concurrency group to prevent concurrent migrations. A pending production approval holds that group. Cancel the completed-staging run's pending production job/run before emergency rollback; do not cancel an active migration without checking its stopped status. Run local deployment scripts only during an exclusive maintenance window with workflows paused.
 
-The plan role can read infrastructure and the environment's state object; it cannot read secret values, run tasks, pass roles, or apply infrastructure. Public PR logs must still be reviewed for intentionally added outputs. Real plans are not uploaded as public artifacts. Plans use `-lock=false` because this role cannot write the state lock; an operator must create a fresh locked plan before any approved apply.
+The plan role can read infrastructure and the environment's state object; it cannot read secret values, run tasks, pass roles, or apply infrastructure. Public PR logs must still be reviewed for intentionally added outputs. Binary plans and unsanitized output are not uploaded as public artifacts; the assessment evidence is separately reviewed sanitized text. PR plans use `-lock=false` because this role cannot write the state lock; an operator must create a fresh locked plan before any approved apply.
 
 ## Rollback and recovery
 
@@ -292,7 +307,7 @@ Official references: [Fargate](https://aws.amazon.com/fargate/pricing/), [AWS Fa
 
 ## Validation and limitations
 
-See [the recorded validation results](docs/VALIDATION.md). Local application/container behavior and Terraform schema/mock behavior are testable without AWS. Real plans, AWS IAM authorization, DNS/TLS, live ECS deployment/rollback, alarms, and PITR still require the account and prerequisites above. No test results or live Terraform plan outputs have been invented.
+See [the recorded validation results](docs/VALIDATION.md). Local application/container checks, Terraform schema/mock checks, and authenticated staging/production plans are complete. Remote-backend planning with real deployment inputs, deployment-role authorization, DNS/TLS, live ECS deployment/rollback, alarms, and PITR still require the prerequisites above. No test results or Terraform plan outputs have been invented.
 
 [Successful GitHub Actions execution](https://github.com/omersaleh831997-create/EA-Food-Assessment/actions/runs/47310130764) for commit `3263ae1` completed on 4 December 2026: Python/Node checks, Terraform validation and 13 mock tests, 23 script behavior tests, both Docker builds, and real MySQL integration passed. The staging and production deployment jobs were **skipped**, because `AWS_CONFIGURED` was unset. This run validates the code locally on a GitHub runner; it does not claim a live AWS deployment.
 
