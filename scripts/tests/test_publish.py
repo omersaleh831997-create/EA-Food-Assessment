@@ -10,18 +10,24 @@ SCRIPT = Path(__file__).resolve().parents[1] / "publish.sh"
 SHA = "a" * 40
 DIGEST = "sha256:" + "b" * 64
 FAKE_CLI = r'''#!/usr/bin/env python3
-import json, os, sys
+import fcntl, json, os, sys
 from pathlib import Path
 path = Path(os.environ["FAKE_STATE"])
-state = json.loads(path.read_text())
 args = sys.argv[1:]
 tool = Path(sys.argv[0]).name
+if tool == "docker" and args[0] == "login":
+    # Drain the pipe before locking: the AWS producer also needs the state lock.
+    sys.stdin.read()
+# Serialize the entire read/modify/write cycle across concurrent mock processes.
+lock = path.with_suffix(".lock").open("a")
+fcntl.flock(lock, fcntl.LOCK_EX)
+state = json.loads(path.read_text())
 mode = os.environ.get("FAKE_MODE", "success")
 state["calls"].append([tool, *args])
 status = 0
 if tool == "docker":
     if args[0] == "login":
-        sys.stdin.read()
+        pass
     elif args[0] == "tag":
         state["tags"][args[2]] = args[1].split("@", 1)[1] if "@" in args[1] else "sha256:" + "b" * 64
     elif args[0] == "push":
@@ -46,6 +52,7 @@ elif args[:2] == ["ecr", "describe-images"]:
 else:
     raise SystemExit("Unexpected AWS operation: " + repr(args))
 path.write_text(json.dumps(state))
+lock.close()
 sys.exit(status)
 '''
 
